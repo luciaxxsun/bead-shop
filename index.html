@@ -82,6 +82,21 @@
   #card button{font:inherit;font-size:15px;padding:9px 18px;border-radius:12px;border:2px solid #d9c3a5;
     background:#fffdf8;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 #d9c3a5;margin:4px}
   #card button.main{background:var(--pink);color:#fff;border-color:#cf7192;box-shadow:0 3px 0 #cf7192}
+  #tabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:4px 0 8px}
+  #tabs .tab{font-family:inherit;font-size:12.5px;padding:4px 11px;border-radius:11px;cursor:pointer;
+    border:2px solid var(--line);background:#fffdf8;color:#8a775f;box-shadow:0 2px 0 #e0cfb6}
+  #tabs .tab.on{background:var(--pink);color:#fff;border-color:#cf7192;box-shadow:0 2px 0 #cf7192}
+  #carveWrap{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap}
+  #carveCv{width:288px;height:288px;max-width:min(46vw,288px);max-height:min(46vw,288px);
+    border-radius:14px;border:2px solid var(--line);touch-action:none;cursor:crosshair;background:#fdf8ee}
+  #carvePrevBox{display:flex;flex-direction:column;align-items:center;gap:4px;color:#9a8672;font-size:11.5px}
+  #carvePrev{border-radius:12px;background:#f7eddd}
+  #carveTools{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+  .ctool{font-family:inherit;font-size:13px;padding:5px 12px;border-radius:12px;cursor:pointer;
+    border:2px solid var(--line);background:#fffdf8;color:#8a775f;box-shadow:0 2px 0 #e0cfb6}
+  .ctool.on{background:#ffe9b8;border-color:#e6c274;color:#8a6420}
+  #shapeRow{overflow-x:auto;scrollbar-width:none}
+  #shapeRow::-webkit-scrollbar{display:none}
   #card .sech{font-size:13.5px;margin:6px 0 2px;color:#8a6a4a;text-align:left}
   #card .sh img{display:block;margin:0 auto}
   #shop .sh{padding:4px 3px}
@@ -98,6 +113,17 @@
     background:#fff4dc;border:1.5px solid #e6cf9f;color:#a9803c;box-shadow:0 2px 0 #e6cf9f;
     white-space:nowrap;line-height:1.5}
   @media (max-height: 480px){
+    #card{padding:8px 12px;max-height:96vh}
+    #card h2{font-size:15px;margin:0 0 2px}
+    #card > p{display:none}
+    #card .main{font-size:13px;padding:5px 12px}
+    #carveWrap{gap:8px;flex-wrap:nowrap}
+    #carveCv{width:150px;height:150px;max-width:150px;max-height:150px;border-radius:10px}
+    #carvePrev{width:54px;height:54px}
+    #carvePrevBox span{display:none}
+    #carveTools{gap:5px;margin-top:6px}
+    .ctool{font-size:11.5px;padding:3px 8px;border-radius:9px}
+    #tabs .tab{font-size:11px;padding:3px 8px}
     #tray{padding:4px 8px 5px;gap:4px}
     .shape{width:36px;height:36px;border-radius:10px}
     .shape .price{font-size:10px;padding:0 4px}
@@ -269,6 +295,11 @@ const DECOR = [
       d.restore();
     }}
 ];
+const MOLDS = [
+  {k:'tree', name:'小树模具', price:120, shapeName:'小树'},
+  {k:'paw',  name:'猫爪模具', price:150, shapeName:'猫爪'},
+  {k:'fish', name:'小鱼模具', price:180, shapeName:'小鱼'}
+];
 const TOOLS = [
   {k:'fast', name:'快手串珠', price:80, desc:'点一下颜色，一次串 5 颗'},
   {k:'hint', name:'记色卡',   price:50, desc:'客人还要的颜色会在珠子盒里发亮'}
@@ -286,6 +317,9 @@ let state = {
   sparkle: {},            // {shape:true} 升级成闪亮版
   decor: [],              // 买下的装饰
   tools: {},              // 买下的工具
+  molds: [],              // 买下的模具
+  molded: [],             // 已经倒模做出来的珠子形状
+  custom: [],             // 自己刻的珠子 [{id,name,grid}]
   muted: false
 };
 const SPARKLE_COST = 60;
@@ -296,7 +330,8 @@ function save(){
     money: state.money, unlocked: state.unlocked, delivered: state.delivered,
     muted: state.muted, beads: state.beads, order: state.order,
     shape: state.shape, color: state.color, sparkle: state.sparkle || {},
-    decor: state.decor, tools: state.tools
+    decor: state.decor, tools: state.tools,
+    molds: state.molds, molded: state.molded, custom: state.custom
   })); }catch(e){}
 }
 function load(){
@@ -318,6 +353,10 @@ function load(){
     if(!state.sparkle || typeof state.sparkle !== 'object') state.sparkle = {};
     if(!Array.isArray(state.decor)) state.decor = [];
     if(!state.tools || typeof state.tools !== 'object') state.tools = {};
+    if(!Array.isArray(state.molds)) state.molds = [];
+    if(!Array.isArray(state.molded)) state.molded = [];
+    if(!Array.isArray(state.custom)) state.custom = [];
+    syncShapes();
   }catch(e){}
 }
 
@@ -338,6 +377,20 @@ const HINTS_BAD = {
   special: '客人还想要一颗'
 };
 
+// 把「倒模做出来的」和「自己刻的」珠子加进珠子列表
+function syncShapes(){
+  for(const m of MOLDS){
+    if(state.molded.indexOf(m.k) < 0) continue;
+    if(!SHAPES.some(s=>s.k === m.k)) SHAPES.push({k:m.k, name:m.shapeName, price:0, need:0, mold:true});
+    if(state.unlocked.indexOf(m.k) < 0) state.unlocked.push(m.k);
+  }
+  for(const c of state.custom){
+    const ex = SHAPES.find(s=>s.k === c.id);
+    if(ex){ ex.grid = c.grid; ex.name = c.name; }
+    else SHAPES.push({k:c.id, name:c.name, price:0, need:0, custom:true, grid:c.grid});
+    if(state.unlocked.indexOf(c.id) < 0) state.unlocked.push(c.id);
+  }
+}
 function orderColors(o){ return o.colors || [{k:o.color, name:o.colorName, n:o.count}]; }
 function orderShapes(o){ return o.shapes || (o.special ? [{k:o.special, name:o.specialName, n:1}] : []); }
 function orderTotal(o){ return o.total || o.count || 0; }
@@ -601,6 +654,38 @@ function beadPath(g, shape, r){
     g.bezierCurveTo(s*0.74, -s*0.52, s*1.22, -s*0.10, s*1.00, s*0.26);
     g.bezierCurveTo(s*0.94, s*0.52, s*0.30, s*0.54, -s*0.95, s*0.42);
     g.closePath();
+  }else if(shape === 'tree'){
+    // 小松树：三层 + 树干
+    g.moveTo(0,-r*1.08);
+    g.lineTo(r*0.66,-r*0.34); g.lineTo(r*0.28,-r*0.34);
+    g.lineTo(r*0.92, r*0.22); g.lineTo(r*0.24, r*0.22);
+    g.lineTo(r*0.30, r*1.0); g.lineTo(-r*0.30, r*1.0);
+    g.lineTo(-r*0.24, r*0.22); g.lineTo(-r*0.92, r*0.22);
+    g.lineTo(-r*0.28,-r*0.34); g.lineTo(-r*0.66,-r*0.34);
+    g.closePath();
+  }else if(shape === 'paw'){
+    // 猫爪：肉垫 + 四个脚趾
+    g.ellipse(0, r*0.30, r*0.60, r*0.50, 0, 0, Math.PI*2);
+    const toes = [[-0.72,-0.36,0.26],[-0.26,-0.70,0.26],[0.26,-0.70,0.26],[0.72,-0.36,0.26]];
+    for(const [tx,ty,tr] of toes){
+      g.moveTo(tx*r + tr*r, ty*r);
+      g.arc(tx*r, ty*r, tr*r, 0, Math.PI*2);
+    }
+  }else if(shape === 'fish'){
+    // 小鱼：身体 + 尾巴 + 小鳍
+    g.moveTo(-r*0.18, 0);
+    g.bezierCurveTo(-r*0.18,-r*0.72, r*0.78,-r*0.66, r*0.92,-r*0.04);
+    g.bezierCurveTo(r*0.95, r*0.44, r*0.2, r*0.62, -r*0.18, r*0.14);
+    g.closePath();
+    // 尾巴
+    g.moveTo(-r*0.18,-r*0.20);
+    g.lineTo(-r*1.02,-r*0.66); g.lineTo(-r*0.80, 0);
+    g.lineTo(-r*1.02, r*0.66); g.lineTo(-r*0.18, r*0.20);
+    g.closePath();
+    // 背鳍
+    g.moveTo(r*0.10,-r*0.46);
+    g.quadraticCurveTo(r*0.34,-r*0.98, r*0.60,-r*0.40);
+    g.closePath();
   }else if(shape === 'butterfly'){
     // 上两片 + 下两片 + 身子
     g.moveTo(0, -r*0.1);
@@ -617,8 +702,78 @@ function beadPath(g, shape, r){
 }
 function bez(p0,p1,t){ return {x: p0.x+(p1.x-p0.x)*t, y: p0.y+(p1.y-p0.y)*t}; }
 
+const CUSTOM_N = 12;
+function customMask(shape){
+  const s = SHAPES.find(x=>x.k === shape);
+  if(!s || !s.grid) return null;
+  return s.grid;
+}
+function drawCustomBead(g, r, grid, col, twinkle){
+  const N = CUSTOM_N;
+  const on = Array.isArray(grid) ? (i)=> grid[i] === 1 : (i)=> grid.charCodeAt(i) === 49;
+  // 找出刻到的范围，撑满整颗珠子（不然刻得小就变成小不点）
+  let x0 = N, y0 = N, x1 = -1, y1 = -1;
+  for(let yy=0; yy<N; yy++){
+    for(let xx=0; xx<N; xx++){
+      if(!on(yy*N+xx)) continue;
+      if(xx < x0) x0 = xx; if(xx > x1) x1 = xx;
+      if(yy < y0) y0 = yy; if(yy > y1) y1 = yy;
+    }
+  }
+  if(x1 < 0) return;
+  const bw = x1-x0+1, bh = y1-y0+1;
+  const cell = (r*1.88)/Math.max(bw, bh);
+  const ox = -bw*cell/2 - x0*cell;
+  const oy = -bh*cell/2 - y0*cell;
+  // 影子
+  g.fillStyle = 'rgba(120,90,60,.16)';
+  g.beginPath(); g.ellipse(0, r*0.80, r*0.80, r*0.26, 0, 0, Math.PI*2); g.fill();
+  // 每一格
+  for(let yy=0; yy<N; yy++){
+    for(let xx=0; xx<N; xx++){
+      if(!on(yy*N+xx)) continue;
+      g.fillStyle = col;
+      g.fillRect(ox + xx*cell - 0.15, oy + yy*cell - 0.15, cell + 0.3, cell + 0.3);
+    }
+  }
+  // 高光 + 格线（看起来是一格一格刻出来的）
+  g.save();
+  g.beginPath();
+  for(let yy=0; yy<N; yy++) for(let xx=0; xx<N; xx++) if(on(yy*N+xx)) g.rect(ox + xx*cell, oy + yy*cell, cell, cell);
+  g.clip();
+  const hl = g.createLinearGradient(-r, -r, r, r);
+  hl.addColorStop(0, 'rgba(255,255,255,.52)');
+  hl.addColorStop(0.45, 'rgba(255,255,255,.14)');
+  hl.addColorStop(1, 'rgba(0,0,0,.08)');
+  g.fillStyle = hl; g.fillRect(ox, oy, bw*cell, bh*cell);
+  if(cell > 4){
+    g.strokeStyle = 'rgba(95,65,40,.13)';
+    g.lineWidth = Math.max(0.5, cell*0.05);
+    for(let yy=0; yy<N; yy++) for(let xx=0; xx<N; xx++) if(on(yy*N+xx)) g.strokeRect(ox + xx*cell, oy + yy*cell, cell, cell);
+  }
+  g.restore();
+  if(twinkle){
+    for(const [px,py,ps] of [[-0.5,-0.5,0.28],[0.55,0.15,0.22]]){
+      const cx=r*px, cy=r*py, sr=r*ps;
+      g.beginPath(); g.moveTo(cx, cy-sr);
+      g.quadraticCurveTo(cx+sr*0.22, cy-sr*0.22, cx+sr, cy);
+      g.quadraticCurveTo(cx+sr*0.22, cy+sr*0.22, cx, cy+sr);
+      g.quadraticCurveTo(cx-sr*0.22, cy+sr*0.22, cx-sr, cy);
+      g.quadraticCurveTo(cx-sr*0.22, cy-sr*0.22, cx, cy-sr);
+      g.fillStyle = 'rgba(255,255,255,.95)'; g.fill();
+    }
+  }
+}
 function drawBead(g, x, y, r, shape, colorKey, alpha){
   const col = (COLORS.find(c=>c.k===colorKey) || COLORS[6]).c;
+  const mask = customMask(shape);
+  if(mask){
+    g.save(); g.translate(x, y);
+    if(alpha !== undefined) g.globalAlpha = alpha;
+    drawCustomBead(g, r, mask, col, state.sparkle && state.sparkle[shape]);
+    g.restore();
+    return;
+  }
   g.save();
   g.translate(x, y);
   if(alpha !== undefined) g.globalAlpha = alpha;
@@ -694,211 +849,278 @@ function shade(hex, k){
   return 'rgb(' + r + ',' + g2 + ',' + b + ')';
 }
 function drawCustomer(g, x, y, face, t, happy){
-  const bob = Math.sin(t*1.9)*1.2;
+  const bob = Math.sin(t*1.7)*1.1;
   const skin = face.skin, hair = face.hair, top = face.top;
-  const hairDark = shade(hair, 0.8);
-  const skinDark = shade(skin, 0.94);
+  const hairDark = shade(hair, 0.72);
+  const hairMid  = shade(hair, 0.86);
+  const line = 'rgba(96,64,50,.55)';
   const st = face.style;
   g.save();
   g.translate(x, y + bob);
 
   // 影子
-  g.fillStyle = 'rgba(120,90,60,.15)';
-  g.beginPath(); g.ellipse(0, 79, 38, 8, 0, 0, Math.PI*2); g.fill();
+  g.fillStyle = 'rgba(120,90,60,.14)';
+  g.beginPath(); g.ellipse(0, 79, 36, 7.5, 0, 0, Math.PI*2); g.fill();
 
-  // ① 后面的头发（在身体后面）
+  // ① 后面的头发
   g.fillStyle = hairDark;
-  if(st === 0){                                  // 长直发：两片垂到肩膀
+  if(st === 0){
     g.beginPath();
-    g.moveTo(-25, -20);
-    g.bezierCurveTo(-34, 20, -33, 46, -30, 58);
-    g.quadraticCurveTo(-18, 60, -16, 50);
-    g.quadraticCurveTo(-20, 20, -18, -16);
+    g.moveTo(-23,-26);
+    g.bezierCurveTo(-33,10, -32,40, -27,56);
+    g.quadraticCurveTo(-16,58, -15,48);
+    g.bezierCurveTo(-19,22, -18,-6, -15,-22);
     g.closePath(); g.fill();
     g.beginPath();
-    g.moveTo(25, -20);
-    g.bezierCurveTo(34, 20, 33, 46, 30, 58);
-    g.quadraticCurveTo(18, 60, 16, 50);
-    g.quadraticCurveTo(20, 20, 18, -16);
+    g.moveTo(23,-26);
+    g.bezierCurveTo(33,10, 32,40, 27,56);
+    g.quadraticCurveTo(16,58, 15,48);
+    g.bezierCurveTo(19,22, 18,-6, 15,-22);
     g.closePath(); g.fill();
-  }else if(st === 2){                            // 低马尾（右边一束）
+  }else if(st === 2){
     g.beginPath();
-    g.moveTo(18, -6);
-    g.bezierCurveTo(34, 4, 34, 34, 28, 50);
-    g.quadraticCurveTo(20, 52, 18, 42);
-    g.bezierCurveTo(22, 24, 20, 10, 14, 0);
+    g.moveTo(16,-8);
+    g.bezierCurveTo(32,2, 33,32, 27,50);
+    g.quadraticCurveTo(18,52, 16,42);
+    g.bezierCurveTo(21,24, 18,8, 12,0);
     g.closePath(); g.fill();
-  }else if(st === 4){                            // 双马尾
-    for(const sgn of [-1, 1]){
+  }else if(st === 4){
+    for(const sgn of [-1,1]){
       g.beginPath();
-      g.moveTo(sgn*18, -12);
-      g.bezierCurveTo(sgn*36, -6, sgn*36, 26, sgn*30, 44);
-      g.quadraticCurveTo(sgn*22, 46, sgn*20, 36);
-      g.bezierCurveTo(sgn*24, 18, sgn*22, 2, sgn*14, -6);
+      g.moveTo(sgn*17,-14);
+      g.bezierCurveTo(sgn*35,-8, sgn*35,24, sgn*29,44);
+      g.quadraticCurveTo(sgn*21,46, sgn*19,36);
+      g.bezierCurveTo(sgn*23,18, sgn*21,4, sgn*13,-8);
       g.closePath(); g.fill();
     }
   }
 
-  // ② 身体
+  // ② 身体（肩膀收窄一点，像动漫人物）
+  g.save();
+  g.translate(0, 79); g.scale(0.86, 1); g.translate(0, -79);
   g.beginPath();
-  g.moveTo(-30, 79);
-  g.quadraticCurveTo(-34, 30, -13, 17);
-  g.lineTo(13, 17);
-  g.quadraticCurveTo(34, 30, 30, 79);
+  g.moveTo(-26,79);
+  g.bezierCurveTo(-30,44, -24,26, -11,21);
+  g.lineTo(11,21);
+  g.bezierCurveTo(24,26, 30,44, 26,79);
   g.closePath();
   g.fillStyle = top; g.fill();
-  g.strokeStyle = 'rgba(110,80,55,.20)'; g.lineWidth = 1.8; g.stroke();
+  g.strokeStyle = shade(top, 0.72); g.lineWidth = 1.6; g.stroke();
   // 领口
   g.beginPath();
-  g.moveTo(-12.5, 18); g.quadraticCurveTo(0, 31, 12.5, 18);
-  g.strokeStyle = shade(top, 0.87); g.lineWidth = 3; g.stroke();
-  // 手臂
-  g.fillStyle = skin;
-  g.beginPath(); g.ellipse(-31, 53, 6.4, 11, -0.14, 0, Math.PI*2); g.fill();
-  g.beginPath(); g.ellipse(31, 53, 6.4, 11, 0.14, 0, Math.PI*2); g.fill();
-  // 脖子
-  g.fillStyle = skinDark;
-  g.beginPath(); g.moveTo(-6.5, 2); g.lineTo(6.5, 2); g.lineTo(6.5, 17); g.lineTo(-6.5, 17); g.closePath(); g.fill();
+  g.moveTo(-11,22); g.quadraticCurveTo(0,33, 11,22);
+  g.strokeStyle = shade(top, 0.8); g.lineWidth = 2.6; g.stroke();
+  g.restore();
+  // 手臂放在身体外面，才看得出有手
+  for(const sgn of [-1,1]){
+    g.beginPath();
+    g.moveTo(sgn*16, 26);
+    g.quadraticCurveTo(sgn*24, 30, sgn*24, 50);
+    g.quadraticCurveTo(sgn*24, 57, sgn*19.5, 57);
+    g.quadraticCurveTo(sgn*16, 57, sgn*16, 47);
+    g.quadraticCurveTo(sgn*16, 33, sgn*14, 27);
+    g.closePath();
+    g.fillStyle = top; g.fill();
+    g.strokeStyle = shade(top, 0.74); g.lineWidth = 1.4; g.stroke();
+    // 小手
+    g.beginPath(); g.ellipse(sgn*21.5, 58.5, 4.4, 4.8, 0, 0, Math.PI*2);
+    g.fillStyle = skin; g.fill();
+    g.strokeStyle = 'rgba(150,105,75,.4)'; g.lineWidth = 1; g.stroke();
+  }
 
-  // ③ 头发整体（比脸大一圈，等于发型轮廓）
+  // 脖子（细一点、长一点）
+  g.fillStyle = shade(skin, 0.93);
+  g.beginPath(); g.moveTo(-5,2); g.lineTo(5,2); g.lineTo(5.5,22); g.lineTo(-5.5,22); g.closePath(); g.fill();
+
+  // ③ 头发主体（贴着头型，比脸大一圈）
+  g.save();
+  g.translate(0, -6); g.scale(1.08, 1.08); g.translate(0, 6);
   g.fillStyle = hair;
-  g.beginPath(); g.ellipse(0, -14, 26, 27.5, 0, 0, Math.PI*2); g.fill();
+  g.beginPath();
+  g.moveTo(0,-40);
+  g.bezierCurveTo(-16,-40, -27,-28, -26,-12);
+  g.bezierCurveTo(-25,2, -20,10, -16,14);
+  g.lineTo(-15,-10);
+  g.bezierCurveTo(-15,-26, -10,-33, 0,-33);
+  g.bezierCurveTo(10,-33, 15,-26, 15,-10);
+  g.lineTo(16,14);
+  g.bezierCurveTo(20,10, 25,2, 26,-12);
+  g.bezierCurveTo(27,-28, 16,-40, 0,-40);
+  g.closePath(); g.fill();
   // 丸子头
   if(st === 2){
-    g.beginPath(); g.arc(0, -40, 10.5, 0, Math.PI*2); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.12)';
-    g.beginPath(); g.arc(-3, -43, 4.6, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.arc(0,-42, 10, 0, Math.PI*2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.14)';
+    g.beginPath(); g.arc(-3,-45, 4.2, 0, Math.PI*2); g.fill();
     g.fillStyle = hair;
   }
 
-  // ④ 脸（比头发小，四周留出发际线）
-  g.beginPath(); g.ellipse(0, -8, 21.5, 22.5, 0, 0, Math.PI*2);
+  // ④ 脸（鹅蛋脸：上半圆、下巴收）
+  g.beginPath();
+  g.moveTo(0,-33);
+  g.bezierCurveTo(-13,-33, -20,-24, -20,-12);
+  g.bezierCurveTo(-20,-1, -11,9, 0,9);
+  g.bezierCurveTo(11,9, 20,-1, 20,-12);
+  g.bezierCurveTo(20,-24, 13,-33, 0,-33);
+  g.closePath();
   g.fillStyle = skin; g.fill();
   // 耳朵
-  g.beginPath(); g.ellipse(-21, -5, 4.4, 6, 0, 0, Math.PI*2); g.fill();
-  g.beginPath(); g.ellipse(21, -5, 4.4, 6, 0, 0, Math.PI*2); g.fill();
+  g.beginPath(); g.ellipse(-19.5,-6, 3.8,5.4, 0, 0, Math.PI*2); g.fill();
+  g.beginPath(); g.ellipse(19.5,-6, 3.8,5.4, 0, 0, Math.PI*2); g.fill();
 
-  // ⑤ 刘海（压在脸上）
+  // ⑤ 刘海
   g.fillStyle = hair;
   g.beginPath();
-  if(st === 1){                                  // 中分：两边分开
-    g.moveTo(-21, -24);
-    g.quadraticCurveTo(-16, -34, 0, -33);
-    g.quadraticCurveTo(16, -34, 21, -24);
-    g.quadraticCurveTo(12, -26, 3, -22.5);
-    g.quadraticCurveTo(-10, -26, -21, -24);
-  }else if(st === 3){                            // 斜刘海（从右往左扫）
-    g.moveTo(-21, -20);
-    g.quadraticCurveTo(-14, -32, 4, -32);
-    g.quadraticCurveTo(20, -31, 21, -18);
-    g.quadraticCurveTo(12, -25, -2, -24);
-    g.quadraticCurveTo(-14, -22, -21, -20);
-  }else if(st === 5){                            // 空气刘海（薄，带小分叉）
-    g.moveTo(-21, -22);
-    g.quadraticCurveTo(-16, -33, 0, -33);
-    g.quadraticCurveTo(16, -33, 21, -22);
-    g.quadraticCurveTo(13, -26, 7, -21.5);
-    g.quadraticCurveTo(2, -25, -5, -21.5);
-    g.quadraticCurveTo(-13, -26, -21, -22);
-  }else{                                         // 齐刘海
-    g.moveTo(-21, -20);
-    g.quadraticCurveTo(-20, -32, 0, -32);
-    g.quadraticCurveTo(20, -32, 21, -20);
-    g.quadraticCurveTo(10, -25, 0, -24);
-    g.quadraticCurveTo(-10, -25, -21, -20);
+  if(st === 1){                       // 中分
+    g.moveTo(-19,-18);
+    g.bezierCurveTo(-15,-30, -6,-34, -1,-30);
+    g.bezierCurveTo(-8,-26, -14,-20, -16,-10);
+    g.quadraticCurveTo(-19,-14, -19,-18);
+    g.closePath(); g.fill();
+    g.beginPath();
+    g.moveTo(19,-18);
+    g.bezierCurveTo(15,-30, 6,-34, 1,-30);
+    g.bezierCurveTo(8,-26, 14,-20, 16,-10);
+    g.quadraticCurveTo(19,-14, 19,-18);
+    g.closePath(); g.fill();
+  }else if(st === 3){                 // 斜刘海
+    g.moveTo(-19,-16);
+    g.bezierCurveTo(-16,-30, -2,-35, 10,-32);
+    g.bezierCurveTo(19,-30, 20,-22, 19,-14);
+    g.bezierCurveTo(12,-22, 2,-24, -6,-22);
+    g.bezierCurveTo(-13,-20, -17,-18, -19,-16);
+    g.closePath(); g.fill();
+  }else if(st === 5){                 // 空气刘海
+    g.moveTo(-19,-17);
+    g.bezierCurveTo(-15,-30, 0,-35, 8,-31);
+    g.bezierCurveTo(15,-28, 19,-22, 19,-16);
+    g.bezierCurveTo(13,-21, 8,-20, 4,-16);
+    g.bezierCurveTo(1,-19, -3,-19, -6,-16);
+    g.bezierCurveTo(-12,-21, -16,-19, -19,-17);
+    g.closePath(); g.fill();
+  }else{                             // 齐刘海
+    g.moveTo(-19,-17);
+    g.bezierCurveTo(-18,-31, -8,-36, 0,-36);
+    g.bezierCurveTo(8,-36, 18,-31, 19,-17);
+    g.bezierCurveTo(12,-21, 6,-19, 0,-18);
+    g.bezierCurveTo(-6,-19, -12,-21, -19,-17);
+    g.closePath(); g.fill();
   }
-  g.closePath(); g.fill();
   // 两侧鬓角
-  g.beginPath();
-  g.moveTo(-21, -22);
-  g.quadraticCurveTo(-25, -8, -22, 2);
-  g.quadraticCurveTo(-19, -6, -17, -18);
-  g.closePath(); g.fill();
-  g.beginPath();
-  g.moveTo(21, -22);
-  g.quadraticCurveTo(25, -8, 22, 2);
-  g.quadraticCurveTo(19, -6, 17, -18);
-  g.closePath(); g.fill();
-  // 发丝高光
-  g.strokeStyle = 'rgba(255,255,255,.20)'; g.lineWidth = 2.2; g.lineCap='round';
-  g.beginPath(); g.moveTo(-11, -29); g.quadraticCurveTo(-3, -32, 5, -30); g.stroke();
+  for(const sgn of [-1,1]){
+    g.beginPath();
+    g.moveTo(sgn*18,-20);
+    g.bezierCurveTo(sgn*23,-8, sgn*21,2, sgn*18,10);
+    g.bezierCurveTo(sgn*16,0, sgn*16,-10, sgn*15,-19);
+    g.closePath(); g.fill();
+  }
+  // 头发高光（动漫那种一条亮带）
+  g.strokeStyle = 'rgba(255,255,255,.26)'; g.lineWidth = 3; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-12,-30); g.bezierCurveTo(-6,-34, 4,-34, 10,-31); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(-20,-22); g.bezierCurveTo(-22,-14, -21,-4, -19,2); g.stroke();
+  g.beginPath(); g.moveTo(20,-22); g.bezierCurveTo(22,-14, 21,-4, 19,2); g.stroke();
 
   // ⑥ 眉毛
-  g.strokeStyle = hairDark; g.lineWidth = 1.5;
-  g.beginPath(); g.moveTo(-13.5, -15); g.quadraticCurveTo(-10, -17, -6.5, -15.5); g.stroke();
-  g.beginPath(); g.moveTo(6.5, -15.5); g.quadraticCurveTo(10, -17, 13.5, -15); g.stroke();
+  g.strokeStyle = hairMid; g.lineWidth = 1.6; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-13,-18.5); g.quadraticCurveTo(-9.5,-21, -6,-19); g.stroke();
+  g.beginPath(); g.moveTo(6,-19); g.quadraticCurveTo(9.5,-21, 13,-18.5); g.stroke();
 
-  // ⑦ 眼睛
-  const blink = (t % 4.6) < 0.12;
-  const ex = 8.6, ey = -8;
+  // ⑦ 眼睛（动漫大眼）
+  const blink = (t % 5.2) < 0.11;
+  const ex = 9.6, ey = -7.5;
   if(blink){
-    g.strokeStyle = '#4a3a30'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(-ex-3.2, ey+1); g.lineTo(-ex+3.2, ey+1); g.stroke();
-    g.beginPath(); g.moveTo(ex-3.2, ey+1); g.lineTo(ex+3.2, ey+1); g.stroke();
+    g.strokeStyle = '#4a3a30'; g.lineWidth = 2.2;
+    g.beginPath(); g.moveTo(-ex-4,-6.5); g.quadraticCurveTo(-ex, -4.4, -ex+4,-6.5); g.stroke();
+    g.beginPath(); g.moveTo(ex-4,-6.5); g.quadraticCurveTo(ex, -4.4, ex+4,-6.5); g.stroke();
   }else{
-    g.fillStyle = '#fffdf8';
-    g.beginPath(); g.ellipse(-ex, ey, 4.4, 5.2, 0, 0, Math.PI*2); g.fill();
-    g.beginPath(); g.ellipse(ex, ey, 4.4, 5.2, 0, 0, Math.PI*2); g.fill();
-    g.fillStyle = '#6b5142';
-    g.beginPath(); g.ellipse(-ex, ey+0.4, 2.7, 3.4, 0, 0, Math.PI*2); g.fill();
-    g.beginPath(); g.ellipse(ex, ey+0.4, 2.7, 3.4, 0, 0, Math.PI*2); g.fill();
-    g.fillStyle = '#2a211c';
-    g.beginPath(); g.ellipse(-ex, ey+0.6, 1.4, 1.9, 0, 0, Math.PI*2); g.fill();
-    g.beginPath(); g.ellipse(ex, ey+0.6, 1.4, 1.9, 0, 0, Math.PI*2); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.95)';
-    g.beginPath(); g.arc(-ex-1.3, ey-1.5, 1.4, 0, Math.PI*2); g.fill();
-    g.beginPath(); g.arc(ex-1.3, ey-1.5, 1.4, 0, Math.PI*2); g.fill();
-    g.strokeStyle = '#4a3a30'; g.lineWidth = 1.4;
-    g.beginPath(); g.arc(-ex, ey, 4.6, Math.PI*1.14, Math.PI*1.9); g.stroke();
-    g.beginPath(); g.arc(ex, ey, 4.6, Math.PI*1.1, Math.PI*1.86); g.stroke();
+    for(const sgn of [-1,1]){
+      const cx = sgn*ex;
+      // 眼白
+      g.beginPath(); g.ellipse(cx, ey, 6.2, 7.4, 0, 0, Math.PI*2);
+      g.fillStyle = '#fffdf8'; g.fill();
+      // 虹膜（上深下浅）
+      const ig = g.createLinearGradient(0, ey-6, 0, ey+7);
+      ig.addColorStop(0, '#5a4032'); ig.addColorStop(0.55, '#8a6047'); ig.addColorStop(1, '#d8a878');
+      g.save();
+      g.beginPath(); g.ellipse(cx, ey, 6.2, 7.4, 0, 0, Math.PI*2); g.clip();
+      g.fillStyle = ig;
+      g.beginPath(); g.ellipse(cx, ey+0.5, 4.9, 5.9, 0, 0, Math.PI*2); g.fill();
+      // 瞳孔
+      g.fillStyle = 'rgba(38,28,22,.92)';
+      g.beginPath(); g.ellipse(cx, ey+0.8, 2.1, 3.2, 0, 0, Math.PI*2); g.fill();
+      // 下方反光
+      g.fillStyle = 'rgba(255,240,220,.5)';
+      g.beginPath(); g.ellipse(cx, ey+4.2, 3, 1.7, 0, 0, Math.PI*2); g.fill();
+      g.restore();
+      // 高光两点
+      g.fillStyle = 'rgba(255,255,255,.95)';
+      g.beginPath(); g.arc(cx-sgn*1.8, ey-2.6, 1.9, 0, Math.PI*2); g.fill();
+      g.beginPath(); g.arc(cx+sgn*2.1, ey+2.4, 1.0, 0, Math.PI*2); g.fill();
+      // 上睫毛（外眼角更长）
+      g.strokeStyle = '#3d2f27'; g.lineWidth = 2.1; g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(cx-6.4, ey-3.2);
+      g.quadraticCurveTo(cx, ey-9.4, cx+6.4, ey-3.6);
+      g.stroke();
+      g.beginPath(); g.moveTo(cx+sgn*6.2, ey-5.2); g.lineTo(cx+sgn*8.6, ey-6.6); g.stroke();
+      // 双眼皮线
+      g.strokeStyle = 'rgba(120,80,60,.35)'; g.lineWidth = 1;
+      g.beginPath(); g.arc(cx, ey, 7.4, Math.PI*1.18, Math.PI*1.92); g.stroke();
+    }
   }
 
-  // ⑧ 腮红、鼻子、嘴
-  g.fillStyle = 'rgba(240,130,150,.28)';
-  g.beginPath(); g.ellipse(-13.5, 1.5, 5.4, 3.1, 0, 0, Math.PI*2); g.fill();
-  g.beginPath(); g.ellipse(13.5, 1.5, 5.4, 3.1, 0, 0, Math.PI*2); g.fill();
-  g.strokeStyle = shade(skin, 0.84); g.lineWidth = 1.3;
-  g.beginPath(); g.moveTo(0, -2.5); g.lineTo(0.6, -0.6); g.stroke();
-  g.strokeStyle = '#a85a55'; g.lineWidth = 1.9;
+  // ⑧ 腮红 / 鼻子 / 嘴
+  g.fillStyle = 'rgba(243,140,155,.26)';
+  g.beginPath(); g.ellipse(-13,1.5, 5.2,2.9, 0, 0, Math.PI*2); g.fill();
+  g.beginPath(); g.ellipse(13,1.5, 5.2,2.9, 0, 0, Math.PI*2); g.fill();
+  g.strokeStyle = 'rgba(190,150,120,.75)'; g.lineWidth = 1.1;
+  g.beginPath(); g.moveTo(1.2,-1.2); g.lineTo(2.2,0.6); g.stroke();
+  g.strokeStyle = '#b4695f'; g.lineWidth = 1.7;
   g.beginPath();
-  if(happy) g.arc(0, 0.5, 5.4, 0.15, Math.PI-0.15);
-  else g.arc(0, -1.5, 4.2, 0.32, Math.PI-0.32);
+  if(happy) g.arc(0,3.2, 4.4, 0.25, Math.PI-0.25);
+  else g.arc(0,2.4, 3.4, 0.45, Math.PI-0.45);
   g.stroke();
 
   // ⑨ 发饰
   g.save();
-  g.translate(15, -25);
-  if(face.acc === 0){            // 小花
+  g.translate(14,-26);
+  if(face.acc === 0){
     g.fillStyle = '#f6a6c0';
-    for(let i=0;i<5;i++){ const a=i*Math.PI*2/5; g.beginPath(); g.arc(Math.cos(a)*4, Math.sin(a)*4, 2.9, 0, Math.PI*2); g.fill(); }
-    g.fillStyle = '#ffe07a'; g.beginPath(); g.arc(0,0,2.1,0,Math.PI*2); g.fill();
-  }else if(face.acc === 1){      // 蝴蝶结
+    for(let i=0;i<5;i++){ const a=i*Math.PI*2/5; g.beginPath(); g.arc(Math.cos(a)*3.9, Math.sin(a)*3.9, 2.8, 0, Math.PI*2); g.fill(); }
+    g.fillStyle = '#ffe07a'; g.beginPath(); g.arc(0,0,2,0,Math.PI*2); g.fill();
+  }else if(face.acc === 1){
     g.fillStyle = '#f28fa8';
-    g.beginPath(); g.moveTo(0,0); g.quadraticCurveTo(-10,-6.5,-8.4,2.8); g.quadraticCurveTo(-6.6,7.4,0,0); g.fill();
-    g.beginPath(); g.moveTo(0,0); g.quadraticCurveTo(10,-6.5,8.4,2.8); g.quadraticCurveTo(6.6,7.4,0,0); g.fill();
-    g.fillStyle = '#e56d8c'; g.beginPath(); g.arc(0,0,2.3,0,Math.PI*2); g.fill();
-  }else if(face.acc === 2){      // 小星星
+    g.beginPath(); g.moveTo(0,0); g.quadraticCurveTo(-9,-6,-7.6,2.6); g.quadraticCurveTo(-6,6.8,0,0); g.fill();
+    g.beginPath(); g.moveTo(0,0); g.quadraticCurveTo(9,-6,7.6,2.6); g.quadraticCurveTo(6,6.8,0,0); g.fill();
+    g.fillStyle = '#e56d8c'; g.beginPath(); g.arc(0,0,2.1,0,Math.PI*2); g.fill();
+  }else if(face.acc === 2){
     g.fillStyle = '#ffd66b'; g.strokeStyle = '#e0b23f'; g.lineWidth = 0.9;
     g.beginPath();
-    for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, r=i%2?2.8:6;
+    for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, r=i%2?2.6:5.6;
       const px=Math.cos(a)*r, py=Math.sin(a)*r; i?g.lineTo(px,py):g.moveTo(px,py); }
     g.closePath(); g.fill(); g.stroke();
-  }else if(face.acc === 3){      // 小叶子
+  }else if(face.acc === 3){
     g.fillStyle = '#8ccf78';
-    g.beginPath(); g.ellipse(-3.6, 0, 4.6, 2.8, -0.6, 0, Math.PI*2); g.fill();
-    g.beginPath(); g.ellipse(3.6, -1, 4.6, 2.8, 0.5, 0, Math.PI*2); g.fill();
-    g.strokeStyle = '#6aa85a'; g.lineWidth = 1.1;
-    g.beginPath(); g.moveTo(0,4.6); g.lineTo(0,-1); g.stroke();
+    g.beginPath(); g.ellipse(-3.4,0, 4.4,2.7, -0.6, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.ellipse(3.4,-1, 4.4,2.7, 0.5, 0, Math.PI*2); g.fill();
+    g.strokeStyle = '#6aa85a'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0,4.4); g.lineTo(0,-1); g.stroke();
   }
   g.restore();
 
-  // ⑩ 眼镜（acc 4）
+  // ⑩ 眼镜
   if(face.acc === 4){
-    g.strokeStyle = 'rgba(90,70,55,.72)'; g.lineWidth = 1.7;
-    g.beginPath(); g.arc(-ex, ey, 6.6, 0, Math.PI*2); g.stroke();
-    g.beginPath(); g.arc(ex, ey, 6.6, 0, Math.PI*2); g.stroke();
-    g.beginPath(); g.moveTo(-2, ey); g.lineTo(2, ey); g.stroke();
+    g.strokeStyle = 'rgba(80,60,48,.7)'; g.lineWidth = 1.6;
+    g.beginPath(); g.ellipse(-ex, ey, 8.4, 8.8, 0, 0, Math.PI*2); g.stroke();
+    g.beginPath(); g.ellipse(ex, ey, 8.4, 8.8, 0, 0, Math.PI*2); g.stroke();
+    g.beginPath(); g.moveTo(-1.4, ey-0.4); g.lineTo(1.4, ey-0.4); g.stroke();
+    g.globalAlpha = 0.18; g.fillStyle = '#cfe8ff';
+    g.beginPath(); g.ellipse(-ex, ey, 8.4, 8.8, 0, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.ellipse(ex, ey, 8.4, 8.8, 0, 0, Math.PI*2); g.fill();
+    g.globalAlpha = 1;
   }
+  g.restore();
   g.restore();
 }
 
@@ -919,7 +1141,10 @@ function decoThumb(k){
   c.width = 104; c.height = 88;
   const g = c.getContext('2d');
   const bw = (k === 'lights') ? 120 : d.bw, bh = (k === 'lights') ? 26 : d.bh;
-  const s = Math.min(96/Math.max(1, bw), 74/Math.max(1, bh), 2.4);
+  const s = (k === 'lights')
+    ? 1.75
+    : Math.min(96/Math.max(1, bw), 74/Math.max(1, bh), 2.4);
+  if(k === 'lights'){ g.fillStyle = '#6b5747'; g.fillRect(0, 0, 104, 88); }
   g.translate(52, 44);
   g.scale(s, s);
   d.draw(g, 0.6, true);
@@ -1239,43 +1464,94 @@ function nextComing(){
   }
   return best;
 }
-function openStroll(){
+function openStroll(tab){
   if(!Array.isArray(state.decor)) state.decor = [];
   if(!state.tools || typeof state.tools !== 'object') state.tools = {};
+  if(!Array.isArray(state.molds)) state.molds = [];
+  if(!Array.isArray(state.molded)) state.molded = [];
+  if(typeof tab !== 'string') tab = openStroll._tab || 'deco';
+  openStroll._tab = tab;
+  const tabs = [['deco','🏮 装饰'], ['tool','🧰 工具'], ['mold','🧪 模具'], ['carve','🪚 雕刻台']];
   let html = '<h2>去外面逛逛</h2>';
-  html += '<p>口袋里有 <b>' + state.money + '</b> 钱　买回来的东西会出现在店里 ♪</p>';
-  html += '<h3 class="sech">🏮 店里的装饰</h3><div id="shop">';
-  for(const d of DECOR){
-    const owned = state.decor.indexOf(d.k) >= 0;
-    let tag;
-    if(owned) tag = '<span style="color:#7cbf6a">已经摆上啦</span>';
-    else if(state.money >= d.price) tag = '<button data-deco="' + d.k + '">钱 ' + d.price + '</button>';
-    else tag = '<button disabled style="opacity:.5">钱 ' + d.price + '</button>';
-    html += '<div class="sh' + (owned ? ' ' : ' locked') + '">' +
-      '<div><img src="' + decoThumb(d.k) + '" width="48" height="39" alt=""></div>' +
-      '<span>' + d.name + '</span>' + tag + '</div>';
+  html += '<p>口袋里有 <b>' + state.money + '</b> 钱</p>';
+  html += '<div id="tabs">';
+  for(const [k, label] of tabs){
+    html += '<button class="tab' + (tab === k ? ' on' : '') + '" data-tab="' + k + '">' + label + '</button>';
   }
-  html += '</div><h3 class="sech">🧰 顺手的小工具</h3><div id="shop">';
-  for(const t of TOOLS){
-    const owned = !!state.tools[t.k];
-    let tag;
-    if(owned) tag = '<span style="color:#7cbf6a">已经会用啦</span>';
-    else if(state.money >= t.price) tag = '<button data-tool="' + t.k + '">钱 ' + t.price + '</button>';
-    else tag = '<button disabled style="opacity:.5">钱 ' + t.price + '</button>';
-    html += '<div class="sh' + (owned ? ' ' : ' locked') + '" style="grid-column:span 2">' +
-      '<div style="font-size:20px;line-height:1.05">' + (t.k === 'fast' ? '⚡' : '🎨') + '</div>' +
-      '<span><b>' + t.name + '</b><br><span style="font-size:11px;color:#9a8672">' + t.desc + '</span></span>' + tag + '</div>';
+  html += '</div>';
+
+  if(tab === 'deco'){
+    html += '<div id="shop">';
+    for(const d of DECOR){
+      const owned = state.decor.indexOf(d.k) >= 0;
+      let tag;
+      if(owned) tag = '<span style="color:#7cbf6a">摆上了</span>';
+      else if(state.money >= d.price) tag = '<button data-deco="' + d.k + '">钱 ' + d.price + '</button>';
+      else tag = '<button disabled style="opacity:.5">钱 ' + d.price + '</button>';
+      html += '<div class="sh' + (owned ? '' : ' locked') + '">' +
+        '<div><img src="' + decoThumb(d.k) + '" width="48" height="39" alt=""></div>' +
+        '<span>' + d.name + '</span>' + tag + '</div>';
+    }
+    html += '</div>';
+  }else if(tab === 'tool'){
+    html += '<div id="shop">';
+    for(const t of TOOLS){
+      const owned = !!state.tools[t.k];
+      let tag;
+      if(owned) tag = '<span style="color:#7cbf6a">已经会用啦</span>';
+      else if(state.money >= t.price) tag = '<button data-tool="' + t.k + '">钱 ' + t.price + '</button>';
+      else tag = '<button disabled style="opacity:.5">钱 ' + t.price + '</button>';
+      html += '<div class="sh" style="grid-column:span 2">' +
+        '<div style="font-size:20px;line-height:1.05">' + (t.k === 'fast' ? '⚡' : '🎨') + '</div>' +
+        '<span><b>' + t.name + '</b><br><span style="font-size:11px;color:#9a8672">' + t.desc + '</span></span>' + tag + '</div>';
+    }
+    html += '</div>';
+  }else if(tab === 'mold'){
+    html += '<p style="font-size:12.5px;color:#9a8672">买下模具，去「雕刻台」把珠子融化倒进模子，干了一颗新珠子就出来了</p>';
+    html += '<div id="shop">';
+    for(const m of MOLDS){
+      const owned = state.molds.indexOf(m.k) >= 0;
+      const made = state.molded.indexOf(m.k) >= 0;
+      let tag;
+      if(made) tag = '<span style="color:#7cbf6a">做出来了</span>';
+      else if(owned) tag = '<span style="color:#b08a5a">去雕刻台倒模</span>';
+      else if(state.money >= m.price) tag = '<button data-mold="' + m.k + '">钱 ' + m.price + '</button>';
+      else tag = '<button disabled style="opacity:.5">钱 ' + m.price + '</button>';
+      html += '<div class="sh' + (made ? '' : ' locked') + '">' +
+        '<div><img src="' + beadDataURL(m.k, 24) + '" width="48" height="48" alt=""></div>' +
+        '<span>' + m.name + '</span>' + tag + '</div>';
+    }
+    html += '</div>';
+  }else{
+    html += '<p style="font-size:12.5px;color:#9a8672">不买模具也能来：一格一格刻出你自己的珠子，以后就能像普通珠子一样串</p>';
+    html += '<div id="shop">' +
+      '<div class="sh" style="grid-column:span 2">' +
+      '<div style="font-size:22px">🪚</div>' +
+      '<span><b>手工雕刻台</b><br><span style="font-size:11px;color:#9a8672">刻刀、橡皮、对称、清空</span></span>' +
+      '<button data-carve="1">进去刻一颗</button></div>' +
+      '<div class="sh" style="grid-column:span 2">' +
+      '<div style="font-size:22px">🧪</div>' +
+      '<span><b>倒模</b><br><span style="font-size:11px;color:#9a8672">' +
+      (state.molds.length ? '有 ' + state.molds.length + ' 个模具可以用' : '还没买模具') + '</span></span>' +
+      '<button data-pour="1">倒模</button></div>' +
+      '</div>';
+    if(state.custom.length){
+      html += '<p style="font-size:12px;color:#8a775f">我刻的珠子：' + state.custom.map(c=>c.name).join('、') + '</p>';
+    }
   }
-  html += '</div><button class="main" data-close="1">关掉</button>';
+  html += '<button class="main" data-close="1">关掉</button>';
   cardEl.innerHTML = html;
   modalEl.classList.add('show');
+  cardEl.querySelectorAll('[data-tab]').forEach(b=>{
+    b.onclick = ()=>openStroll(b.dataset.tab);
+  });
   cardEl.querySelectorAll('[data-deco]').forEach(b=>{
     b.onclick = ()=>{
       const d = DECOR.find(x=>x.k === b.dataset.deco);
       if(!d || state.decor.indexOf(d.k) >= 0) return;
       if(state.money < d.price){ toast('钱还不够，再做几单 ♪'); return; }
       state.money -= d.price; state.decor.push(d.k);
-      playSfx('buy', 0.7); save(); buildTray(); openStroll();
+      playSfx('buy', 0.7); save(); buildTray(); openStroll('deco');
       toast('买下' + d.name + '啦，摆在店里了 ♪');
     };
   });
@@ -1285,13 +1561,189 @@ function openStroll(){
       if(!t || state.tools[t.k]) return;
       if(state.money < t.price){ toast('钱还不够，再做几单 ♪'); return; }
       state.money -= t.price; state.tools[t.k] = true;
-      playSfx('buy', 0.7); save(); buildTray(); openStroll();
+      playSfx('buy', 0.7); save(); buildTray(); openStroll('tool');
       toast(t.k === 'fast' ? '学会快手串珠啦！点颜色一次串 5 颗 ♪' : '记色卡到手：要的颜色会发亮 ♪');
     };
   });
+  cardEl.querySelectorAll('[data-mold]').forEach(b=>{
+    b.onclick = ()=>{
+      const m = MOLDS.find(x=>x.k === b.dataset.mold);
+      if(!m || state.molds.indexOf(m.k) >= 0) return;
+      if(state.money < m.price){ toast('钱还不够，再做几单 ♪'); return; }
+      state.money -= m.price; state.molds.push(m.k);
+      playSfx('buy', 0.7); save(); buildTray(); openStroll('mold');
+      toast(m.name + '到手！去「雕刻台」倒模吧 ♪');
+    };
+  });
+  const cv = cardEl.querySelector('[data-carve]');
+  if(cv) cv.onclick = ()=>openCarve();
+  const pr = cardEl.querySelector('[data-pour]');
+  if(pr) pr.onclick = ()=>openCarve('pour');
   const cl = cardEl.querySelector('[data-close]');
   if(cl) cl.onclick = ()=>modalEl.classList.remove('show');
 }
+/* ---------- 手工雕刻台 / 倒模 ---------- */
+const carveState = {mode:'carve', tool:'knife', mirror:true, grid:null, painting:false};
+
+function openCarve(mode){
+  carveState.mode = mode || 'carve';
+  if(!Array.isArray(carveState.grid) || carveState.grid.length !== CUSTOM_N*CUSTOM_N){
+    carveState.grid = new Array(CUSTOM_N*CUSTOM_N).fill(0);
+  }
+  renderCarve();
+}
+
+function renderCarve(){
+  if(carveState.mode === 'pour'){
+    const owned = MOLDS.filter(m=>state.molds.indexOf(m.k) >= 0);
+    let html = '<h2>倒模</h2>';
+    if(!owned.length){
+      html += '<p>还没有模具呢。<br>去「逛逛 → 模具」买一个，就能把珠子融化倒进模子啦</p>';
+    }else{
+      html += '<p>把珠子融化，倒进模子里，等它干了…</p><div id="shop">';
+      for(const m of owned){
+        const made = state.molded.indexOf(m.k) >= 0;
+        html += '<div class="sh"><div><img src="' + beadDataURL(m.k, 24) + '" width="48" height="48" alt=""></div>' +
+          '<span>' + m.name + '</span>' +
+          (made ? '<span style="color:#7cbf6a">做出来了</span>' : '<button data-pour1="' + m.k + '">倒模</button>') +
+          '</div>';
+      }
+      html += '</div>';
+    }
+    html += '<button class="main" data-close="1">关掉</button>';
+    cardEl.innerHTML = html;
+    modalEl.classList.add('show');
+    cardEl.querySelectorAll('[data-pour1]').forEach(b=>{
+      b.onclick = ()=>pourMold(b.dataset.pour1, b);
+    });
+    const cl = cardEl.querySelector('[data-close]');
+    if(cl) cl.onclick = ()=>modalEl.classList.remove('show');
+    return;
+  }
+
+  let html = '<h2>手工雕刻台</h2>';
+  html += '<p style="font-size:12.5px;color:#9a8672">在格子里刻出珠子的形状（左右对称会自动帮你补另一边）</p>';
+  html += '<div id="carveWrap"><canvas id="carveCv" width="288" height="288"></canvas>' +
+          '<div id="carvePrevBox"><canvas id="carvePrev" width="104" height="104"></canvas>' +
+          '<span>做出来是这样</span></div></div>';
+  html += '<div id="carveTools">' +
+    '<button class="ctool on" data-ctool="knife">✏️ 刻刀</button>' +
+    '<button class="ctool" data-ctool="eraser">🧽 橡皮</button>' +
+    '<button class="ctool on" data-mirror="1">🪞 对称</button>' +
+    '<button class="ctool" data-clear="1">🗑️ 清空</button>' +
+    '</div>';
+  html += '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px">' +
+    '<button class="main" data-save="1">刻好了！存成我的珠子</button>' +
+    '<button data-close="1">关掉</button></div>';
+  cardEl.innerHTML = html;
+  modalEl.classList.add('show');
+
+  const cvEl = document.getElementById('carveCv');
+  const paint = (e, val)=>{
+    const rect = cvEl.getBoundingClientRect();
+    const x = Math.floor((e.clientX - rect.left) / rect.width * CUSTOM_N);
+    const y = Math.floor((e.clientY - rect.top) / rect.height * CUSTOM_N);
+    if(x < 0 || y < 0 || x >= CUSTOM_N || y >= CUSTOM_N) return;
+    const set = (xx, yy)=>{ carveState.grid[yy*CUSTOM_N + xx] = val; };
+    set(x, y);
+    if(carveState.mirror) set(CUSTOM_N-1-x, y);
+    drawCarve();
+  };
+  cvEl.addEventListener('pointerdown', (e)=>{
+    carveState.painting = true;
+    try{ cvEl.setPointerCapture(e.pointerId); }catch(err){}
+    paint(e, carveState.tool === 'knife' ? 1 : 0);
+  });
+  cvEl.addEventListener('pointermove', (e)=>{ if(carveState.painting) paint(e, carveState.tool === 'knife' ? 1 : 0); });
+  cvEl.addEventListener('pointerup', ()=>carveState.painting = false);
+  cvEl.addEventListener('pointercancel', ()=>carveState.painting = false);
+  cvEl.addEventListener('pointerleave', ()=>carveState.painting = false);
+
+  cardEl.querySelectorAll('[data-ctool]').forEach(b=>{
+    b.onclick = ()=>{
+      carveState.tool = b.dataset.ctool;
+      cardEl.querySelectorAll('[data-ctool]').forEach(x=>x.classList.toggle('on', x === b));
+    };
+  });
+  const mb = cardEl.querySelector('[data-mirror]');
+  if(mb) mb.onclick = ()=>{ carveState.mirror = !carveState.mirror; mb.classList.toggle('on', carveState.mirror); };
+  const cb = cardEl.querySelector('[data-clear]');
+  if(cb) cb.onclick = ()=>{ carveState.grid.fill(0); drawCarve(); };
+  const sv = cardEl.querySelector('[data-save]');
+  if(sv) sv.onclick = saveCarved;
+  const cl = cardEl.querySelector('[data-close]');
+  if(cl) cl.onclick = ()=>modalEl.classList.remove('show');
+  drawCarve();
+}
+
+function drawCarve(){
+  const cvEl = document.getElementById('carveCv');
+  if(!cvEl) return;
+  const g2 = cvEl.getContext('2d');
+  const W = cvEl.width, cell = W/CUSTOM_N;
+  g2.clearRect(0,0,W,W);
+  for(let y=0;y<CUSTOM_N;y++){
+    for(let x=0;x<CUSTOM_N;x++){
+      const on = carveState.grid[y*CUSTOM_N + x];
+      g2.fillStyle = on ? (COLORS.find(c=>c.k===state.color) || COLORS[6]).c
+                        : (((x+y)%2) ? '#f8efdf' : '#fdf8ee');
+      g2.fillRect(x*cell, y*cell, cell, cell);
+    }
+  }
+  g2.strokeStyle = 'rgba(196,170,138,.45)'; g2.lineWidth = 1;
+  for(let i=0;i<=CUSTOM_N;i++){
+    g2.beginPath(); g2.moveTo(i*cell, 0); g2.lineTo(i*cell, W); g2.stroke();
+    g2.beginPath(); g2.moveTo(0, i*cell); g2.lineTo(W, i*cell); g2.stroke();
+  }
+  const pv = document.getElementById('carvePrev');
+  if(pv){
+    const pg = pv.getContext('2d');
+    pg.clearRect(0,0,pv.width,pv.height);
+    pg.save(); pg.translate(pv.width/2, pv.height/2);
+    if(carveState.grid.some(v=>v)){
+      drawCustomBead(pg, pv.width*0.40, carveState.grid, (COLORS.find(c=>c.k===state.color) || COLORS[6]).c, false);
+    }else{
+      pg.setLineDash([3,3]);
+      pg.strokeStyle = '#d8c3a4'; pg.lineWidth = 1.5;
+      pg.beginPath(); pg.arc(0, 0, pv.width*0.34, 0, Math.PI*2); pg.stroke();
+      pg.setLineDash([]);
+      pg.fillStyle = '#cbb392'; pg.font = '9px system-ui'; pg.textAlign = 'center';
+      pg.fillText('空', 0, 3);
+    }
+    pg.restore();
+  }
+}
+
+function saveCarved(){
+  let count = 0;
+  carveState.grid.forEach(v=>{ if(v) count++; });
+  if(count < 6){ toast('再多刻几格吧，太少了看不出形状 ♪'); return; }
+  if(state.custom.length >= 6){ toast('已经刻了 6 颗啦，先挑一颗用吧 ♪'); return; }
+  const id = 'c' + (Math.max(0, ...state.custom.map(c=>parseInt(String(c.id).slice(1)) || 0)) + 1);
+  const name = '我刻的' + id.slice(1);
+  state.custom.push({id, name, grid: carveState.grid.join('')});
+  syncShapes();
+  state.shape = id;
+  save(); buildTray();
+  toast('刻好啦！「' + name + '」现在能串了 ♪');
+  modalEl.classList.remove('show');
+  carveState.grid = new Array(CUSTOM_N*CUSTOM_N).fill(0);
+}
+
+function pourMold(k, btn){
+  const m = MOLDS.find(x=>x.k === k);
+  if(!m || state.molded.indexOf(k) >= 0) return;
+  if(btn){ btn.textContent = '融化了…'; btn.disabled = true; }
+  setTimeout(()=>{
+    state.molded.push(k);
+    syncShapes();
+    save(); buildTray();
+    playSfx('done', 0.6);
+    toast('叮！' + m.shapeName + '珠子做好了，现在能串了 ♪');
+    renderCarve();
+  }, 1300);
+}
+
 function openShop(){
   if(!state.sparkle || typeof state.sparkle !== 'object') state.sparkle = {};
   const nc = nextComing();
@@ -1525,12 +1977,14 @@ window.__act = {
   check(){ return check(); },
   next(){ nextCustomer(); return this.state(); },
   hardReset(){ state = {money:0, unlocked:['round','square'], shape:'round', color:'pink',
-    beads:[], order:null, delivered:0, sparkle:{}, decor:[], tools:{}, muted:true}; save(); buildTray(); nextCustomer(); return this.state(); }
+    beads:[], order:null, delivered:0, sparkle:{}, decor:[], tools:{},
+    molds:[], molded:[], custom:[], muted:true}; save(); buildTray(); nextCustomer(); return this.state(); }
 };
 
 /* ---------- 启动 ---------- */
 loadAudio();
 load();
+syncShapes();
 resize();
 buildTray();
 requestAnimationFrame(draw);
