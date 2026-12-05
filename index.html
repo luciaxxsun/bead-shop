@@ -82,10 +82,11 @@
   #card button{font:inherit;font-size:15px;padding:9px 18px;border-radius:12px;border:2px solid #d9c3a5;
     background:#fffdf8;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 #d9c3a5;margin:4px}
   #card button.main{background:var(--pink);color:#fff;border-color:#cf7192;box-shadow:0 3px 0 #cf7192}
-  #card .sech{font-size:14px;margin:8px 0 3px;color:#8a6a4a;text-align:left}
+  #card .sech{font-size:13.5px;margin:6px 0 2px;color:#8a6a4a;text-align:left}
   #card .sh img{display:block;margin:0 auto}
-  #shop .sh{padding:5px 3px}
-  #shop .sh span{font-size:11.5px;margin-top:1px}
+  #shop .sh{padding:4px 3px}
+  #shop .sh span{font-size:11px;margin-top:1px}
+  #shop .sh button{font-size:12px;padding:3px 9px;margin-top:3px}
   #card h2{margin:2px 0 4px}
   #card p{margin:2px 0 4px;font-size:13px}
   #shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:6px 0}
@@ -187,7 +188,7 @@ const SHOP_NAME = '小爱的手作店';
 
 /* ---------- 去逛逛：店里的装饰 + 顺手的小工具 ---------- */
 const DECOR = [
-  {k:'banner', name:'彩旗',    price:25, x:330, y:34, bw:156, bh:26, draw(d){        // 小旗子
+  {k:'banner', name:'彩旗',    price:25, x:270, y:34, bw:156, bh:26, draw(d){        // 小旗子
       const cs = ['#ee8fb0','#f2c744','#7cbf6a','#4a9ce0','#f2933c','#9a6fd6'];
       d.strokeStyle = 'rgba(150,110,70,.5)'; d.lineWidth = 1.6;
       d.beginPath(); d.moveTo(-76, -8); d.quadraticCurveTo(0, 2, 76, -8); d.stroke();
@@ -198,7 +199,7 @@ const DECOR = [
       }
     }},
   {k:'lights', name:'灯串',    price:45, x:240, y:12, bw:462, bh:22, draw(d, t, short){       // 会闪的灯串
-      const span = short ? 76 : 228, N = short ? 7 : 24, step = span*2/N;
+      const span = short ? 58 : 228, N = short ? 5 : 24, step = span*2/N;
       d.strokeStyle = 'rgba(150,110,70,.45)'; d.lineWidth = 1.4;
       d.beginPath();
       for(let i=0;i<=N;i++){ const px = -span + i*step, py = Math.sin(i/N*Math.PI*2.2)*5; i?d.lineTo(px,py):d.moveTo(px,py); }
@@ -213,7 +214,7 @@ const DECOR = [
         d.globalAlpha = 1;
       }
     }},
-  {k:'window', name:'窗花',    price:35, x:385, y:72, bw:44, bh:46, draw(d){          // 墙上贴花
+  {k:'window', name:'窗花',    price:35, x:445, y:40, bw:44, bh:46, draw(d){          // 墙上贴花
       d.fillStyle = '#f6a6c0';
       for(let i=0;i<6;i++){
         const a = i*Math.PI/3;
@@ -223,7 +224,7 @@ const DECOR = [
       d.strokeStyle = 'rgba(226,150,175,.7)'; d.lineWidth = 1.2;
       d.beginPath(); d.arc(0,0,20,0,Math.PI*2); d.stroke();
     }},
-  {k:'picture', name:'墙上小画', price:40, x:212, y:70, bw:50, bh:40, draw(d){         // 一幅小风景
+  {k:'picture', name:'墙上小画', price:40, x:390, y:58, bw:50, bh:40, draw(d){         // 一幅小风景
       d.fillStyle = '#c99a68'; d.fillRect(-24,-19,48,38);
       d.fillStyle = '#fffdf6'; d.fillRect(-20,-15,40,30);
       d.fillStyle = '#bfe3f2'; d.fillRect(-20,-15,40,17);
@@ -474,7 +475,7 @@ function resize(){
     if(hud && bx < cvLeft + 190) by = Math.max(by, hudBottom + 6);
     bb.style.left = Math.round(bx) + 'px';
     bb.style.top = Math.round(by) + 'px';
-    bb.style.maxWidth = Math.round(Math.min(cvW*0.62, gaW*0.62)) + 'px';
+    bb.style.maxWidth = Math.round(Math.min(cvW*0.62, gaW*0.62, 320)) + 'px';
   }
 }
 window.addEventListener('resize', resize);
@@ -917,7 +918,7 @@ function decoThumb(k){
   const c = document.createElement('canvas');
   c.width = 104; c.height = 88;
   const g = c.getContext('2d');
-  const bw = (k === 'lights') ? 168 : d.bw, bh = (k === 'lights') ? 26 : d.bh;
+  const bw = (k === 'lights') ? 120 : d.bw, bh = (k === 'lights') ? 26 : d.bh;
   const s = Math.min(96/Math.max(1, bw), 74/Math.max(1, bh), 2.4);
   g.translate(52, 44);
   g.scale(s, s);
@@ -1251,7 +1252,7 @@ function openStroll(){
     else if(state.money >= d.price) tag = '<button data-deco="' + d.k + '">钱 ' + d.price + '</button>';
     else tag = '<button disabled style="opacity:.5">钱 ' + d.price + '</button>';
     html += '<div class="sh' + (owned ? ' ' : ' locked') + '">' +
-      '<div><img src="' + decoThumb(d.k) + '" width="54" height="44" alt=""></div>' +
+      '<div><img src="' + decoThumb(d.k) + '" width="48" height="39" alt=""></div>' +
       '<span>' + d.name + '</span>' + tag + '</div>';
   }
   html += '</div><h3 class="sech">🧰 顺手的小工具</h3><div id="shop">';
@@ -1262,7 +1263,7 @@ function openStroll(){
     else if(state.money >= t.price) tag = '<button data-tool="' + t.k + '">钱 ' + t.price + '</button>';
     else tag = '<button disabled style="opacity:.5">钱 ' + t.price + '</button>';
     html += '<div class="sh' + (owned ? ' ' : ' locked') + '" style="grid-column:span 2">' +
-      '<div style="font-size:26px;line-height:1.1">' + (t.k === 'fast' ? '⚡' : '🎨') + '</div>' +
+      '<div style="font-size:20px;line-height:1.05">' + (t.k === 'fast' ? '⚡' : '🎨') + '</div>' +
       '<span><b>' + t.name + '</b><br><span style="font-size:11px;color:#9a8672">' + t.desc + '</span></span>' + tag + '</div>';
   }
   html += '</div><button class="main" data-close="1">关掉</button>';
