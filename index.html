@@ -957,11 +957,11 @@ function drawCustomer(g, x, y, face, t, happy){
 
   // ④ 脸（鹅蛋脸：上半圆、下巴收）
   g.beginPath();
-  g.moveTo(0,-33);
-  g.bezierCurveTo(-13,-33, -20,-24, -20,-12);
-  g.bezierCurveTo(-20,-1, -11,9, 0,9);
-  g.bezierCurveTo(11,9, 20,-1, 20,-12);
-  g.bezierCurveTo(20,-24, 13,-33, 0,-33);
+  g.moveTo(0,-35);
+  g.bezierCurveTo(-13,-35, -20,-25, -20,-12);
+  g.bezierCurveTo(-20,-2, -12,8.5, 0,11);
+  g.bezierCurveTo(12,8.5, 20,-2, 20,-12);
+  g.bezierCurveTo(20,-25, 13,-35, 0,-35);
   g.closePath();
   g.fillStyle = skin; g.fill();
   // 耳朵
@@ -1028,7 +1028,7 @@ function drawCustomer(g, x, y, face, t, happy){
 
   // ⑦ 眼睛（动漫大眼）
   const blink = (t % 5.2) < 0.11;
-  const ex = 9.6, ey = -7.5;
+  const ex = 10.2, ey = -8.6;
   if(blink){
     g.strokeStyle = '#4a3a30'; g.lineWidth = 2.2;
     g.beginPath(); g.moveTo(-ex-4,-6.5); g.quadraticCurveTo(-ex, -4.4, -ex+4,-6.5); g.stroke();
@@ -1078,8 +1078,8 @@ function drawCustomer(g, x, y, face, t, happy){
   g.beginPath(); g.moveTo(1.2,-1.2); g.lineTo(2.2,0.6); g.stroke();
   g.strokeStyle = '#b4695f'; g.lineWidth = 1.7;
   g.beginPath();
-  if(happy) g.arc(0,3.2, 4.4, 0.25, Math.PI-0.25);
-  else g.arc(0,2.4, 3.4, 0.45, Math.PI-0.45);
+  if(happy) g.arc(0,4.0, 4.4, 0.25, Math.PI-0.25);
+  else g.arc(0,3.4, 3.4, 0.45, Math.PI-0.45);
   g.stroke();
 
   // ⑨ 发饰
