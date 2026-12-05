@@ -1,0 +1,360 @@
+{
+  "name": "\u4e32\u73e0\u624b\u4f5c\u5e97",
+  "created": "2026-12-05T15:08:00",
+  "assets": [
+    {
+      "name": "bead",
+      "kind": "sfx",
+      "files": [
+        "assets\\sfx\\bead_1.wav",
+        "assets\\sfx\\bead_2.wav",
+        "assets\\sfx\\bead_3.wav"
+      ],
+      "recipe": {
+        "tool": "forge_sfx",
+        "engine": "synth",
+        "variants": [
+          {
+            "preset": "ui_click",
+            "seed": 31,
+            "style": "modern",
+            "variation": 0,
+            "file": "bead_1.wav",
+            "seconds": 0.91
+          },
+          {
+            "preset": "ui_click",
+            "seed": 31,
+            "style": "modern",
+            "variation": 1,
+            "file": "bead_2.wav",
+            "seconds": 0.91
+          },
+          {
+            "preset": "ui_click",
+            "seed": 31,
+            "style": "modern",
+            "variation": 2,
+            "file": "bead_3.wav",
+            "seconds": 0.91
+          }
+        ]
+      },
+      "created": "2026-12-05T15:08:00",
+      "license": "CC0-1.0 (procedurally generated)"
+    },
+    {
+      "name": "clack",
+      "kind": "sfx",
+      "files": [
+        "assets\\sfx\\clack_1.wav",
+        "assets\\sfx\\clack_2.wav",
+        "assets\\sfx\\clack_3.wav",
+        "assets\\sfx\\clack_4.wav"
+      ],
+      "recipe": {
+        "tool": "forge_sfx",
+        "engine": "synth",
+        "variants": [
+          {
+            "preset": "blip",
+            "seed": 5,
+            "style": "modern",
+            "variation": 0,
+            "sfxr": {
+              "wave_type": 1,
+              "env_attack": 0.0,
+              "env_sustain": 0.17951935655656967,
+              "env_punch": 0.0,
+              "env_decay": 0.18849005675541008,
+              "base_freq": 0.4967147957042918,
+              "freq_limit": 0.0,
+              "freq_ramp": 0.0,
+              "freq_dramp": 0.0,
+              "vib_strength": 0.0,
+              "vib_speed": 0.0,
+              "arp_mod": 0.0,
+              "arp_speed": 0.0,
+              "duty": 0.0,
+              "duty_ramp": 0.0,
+              "repeat_speed": 0.0,
+              "pha_offset": 0.0,
+              "pha_ramp": 0.0,
+              "lpf_freq": 1.0,
+              "lpf_ramp": 0.0,
+              "lpf_resonance": 0.0,
+              "hpf_freq": 0.1,
+              "hpf_ramp": 0.0,
+              "sound_vol": 0.5
+            },
+            "file": "clack_1.wav",
+            "seconds": 1.034
+          },
+          {
+            "preset": "blip",
+            "seed": 5,
+            "style": "modern",
+            "variation": 1,
+            "sfxr": {
+              "wave_type": 1,
+              "env_attack": 0.0,
+              "env_sustain": 0.1950035436567495,
+              "env_punch": 0.025022544171924246,
+              "env_decay": 0.17859827497704694,
+              "base_freq": 0.4988864979073438,
+              "freq_limit": 0.0,
+              "freq_ramp": 0.0,
+              "freq_dramp": 0.0,
+              "vib_strength": 0.0,
+              "vib_speed": 0.0,
+              "arp_mod": 0.0,
+              "arp_speed": 0.023667678275742093,
+              "duty": 0.0,
+              "duty_ramp": -0.0214951117151608,
+              "repeat_speed": 0.0,
+              "pha_offset": 0.0,
+              "pha_ramp": -0.036029590584606946,
+              "lpf_freq": 0.9802767399947122,
+              "lpf_ramp": 0.0,
+              "lpf_resonance": 0.0,
+              "hpf_freq": 0.054386471290268946,
+              "hpf_ramp": 0.0,
+              "sound_vol": 0.5
+            },
+            "file": "clack_2.wav",
+            "seconds": 1.039
+          },
+          {
+            "preset": "blip",
+            "seed": 5,
+            "style": "modern",
+            "variation": 2,
+            "sfxr": {
+              "wave_type": 1,
+              "env_attack": 0.0,
+              "env_sustain": 0.18295023141872083,
+              "env_punch": 0.0,
+              "env_decay": 0.23373215329162728,
+              "base_freq": 0.5229780796309409,
+              "freq_limit": 0.0,
+              "freq_ramp": 0.0,
+              "freq_dramp": 0.0,
+              "vib_strength": 0.0,
+              "vib_speed": 0.0,
+              "arp_mod": -0.03998240821730138,
+              "arp_speed": 0.0,
+              "duty": 0.0,
+              "duty_ramp": 0.0,
+              "repeat_speed": 0.0,
+              "pha_offset": -0.010883387488294614,
+              "pha_ramp": -0.010527454643723767,
+              "lpf_freq": 1.0,
+              "lpf_ramp": 0.0,
+              "lpf_resonance": 0.0050674900903171505,
+              "hpf_freq": 0.1,
+              "hpf_ramp": 0.0,
+              "sound_vol": 0.5
+            },
+            "file": "clack_3.wav",
+            "seconds": 1.08
+          },
+          {
+            "preset": "blip",
+            "seed": 5,
+            "style": "modern",
+            "variation": 3,
+            "sfxr": {
+              "wave_type": 1,
+              "env_attack": 0.012719730390899964,
+              "env_sustain": 0.18982325328672162,
+              "env_punch": 0.0,
+              "env_decay": 0.14498924158940601,
+              "base_freq": 0.4967147957042918,
+              "freq_limit": 0.024623049084123466,
+              "freq_ramp": 0.04070218235634172,
+              "freq_dramp": 0.020113840675143865,
+              "vib_strength": 0.011631869233430826,
+              "vib_speed": 0.014582723271660186,
+              "arp_mod": 0.0,
+              "arp_speed": 0.0,
+              "duty": 0.0,
+              "duty_ramp": 0.0,
+              "repeat_speed": 0.0,
+              "pha_offset": 0.0,
+              "pha_ramp": -0.022816830143416112,
+              "lpf_freq": 1.0,
+              "lpf_ramp": -0.03915057519271297,
+              "lpf_resonance": 0.0,
+              "hpf_freq": 0.1,
+              "hpf_ramp": 0.0,
+              "sound_vol": 0.5
+            },
+            "file": "clack_4.wav",
+            "seconds": 1.01
+          }
+        ]
+      },
+      "created": "2026-12-05T15:08:05",
+      "license": "CC0-1.0 (procedurally generated)"
+    },
+    {
+      "name": "done",
+      "kind": "sfx",
+      "files": [
+        "assets\\sfx\\done.wav"
+      ],
+      "recipe": {
+        "tool": "forge_sfx",
+        "engine": "synth",
+        "variants": [
+          {
+            "preset": "coin",
+            "seed": 77,
+            "style": "modern",
+            "variation": 0,
+            "sfxr": {
+              "wave_type": 0,
+              "env_attack": 0.0,
+              "env_sustain": 0.03259061440625364,
+              "env_punch": 0.5467667608104544,
+              "env_decay": 0.1961974060330694,
+              "base_freq": 0.7995576845583635,
+              "freq_limit": 0.0,
+              "freq_ramp": 0.0,
+              "freq_dramp": 0.0,
+              "vib_strength": 0.0,
+              "vib_speed": 0.0,
+              "arp_mod": 0.42315789163022827,
+              "arp_speed": 0.5952473550335221,
+              "duty": 0.0,
+              "duty_ramp": 0.0,
+              "repeat_speed": 0.0,
+              "pha_offset": 0.0,
+              "pha_ramp": 0.0,
+              "lpf_freq": 1.0,
+              "lpf_ramp": 0.0,
+              "lpf_resonance": 0.0,
+              "hpf_freq": 0.0,
+              "hpf_ramp": 0.0,
+              "sound_vol": 0.5
+            },
+            "file": "done.wav",
+            "seconds": 0.97
+          }
+        ]
+      },
+      "created": "2026-12-05T15:08:08",
+      "license": "CC0-1.0 (procedurally generated)"
+    },
+    {
+      "name": "snap",
+      "kind": "sfx",
+      "files": [
+        "assets\\sfx\\snap.wav"
+      ],
+      "recipe": {
+        "tool": "forge_sfx",
+        "engine": "synth",
+        "variants": [
+          {
+            "preset": "click",
+            "seed": 45,
+            "style": "modern",
+            "variation": 0,
+            "file": "snap.wav",
+            "seconds": 0.91
+          }
+        ]
+      },
+      "created": "2026-12-05T15:08:09",
+      "license": "CC0-1.0 (procedurally generated)"
+    },
+    {
+      "name": "buy",
+      "kind": "sfx",
+      "files": [
+        "assets\\sfx\\buy.wav"
+      ],
+      "recipe": {
+        "tool": "forge_sfx",
+        "engine": "synth",
+        "variants": [
+          {
+            "preset": "powerup",
+            "seed": 91,
+            "style": "modern",
+            "variation": 0,
+            "sfxr": {
+              "wave_type": 1,
+              "env_attack": 0.0,
+              "env_sustain": 0.3377312087482523,
+              "env_punch": 0.0,
+              "env_decay": 0.3969466162923515,
+              "base_freq": 0.2517122923601589,
+              "freq_limit": 0.0,
+              "freq_ramp": 0.08227193415500247,
+              "freq_dramp": 0.0,
+              "vib_strength": 0.0,
+              "vib_speed": 0.0,
+              "arp_mod": 0.0,
+              "arp_speed": 0.0,
+              "duty": 0.0,
+              "duty_ramp": 0.0,
+              "repeat_speed": 0.0,
+              "pha_offset": 0.0,
+              "pha_ramp": 0.0,
+              "lpf_freq": 1.0,
+              "lpf_ramp": 0.0,
+              "lpf_resonance": 0.0,
+              "hpf_freq": 0.0,
+              "hpf_ramp": 0.0,
+              "sound_vol": 0.5
+            },
+            "file": "buy.wav",
+            "seconds": 1.496
+          }
+        ]
+      },
+      "created": "2026-12-05T15:08:10",
+      "license": "CC0-1.0 (procedurally generated)"
+    },
+    {
+      "name": "shop",
+      "kind": "music",
+      "files": [
+        "assets\\music\\shop.wav",
+        "assets\\music\\shop.mid"
+      ],
+      "recipe": {
+        "tool": "forge_music",
+        "mood": "chill",
+        "style": "chiptune",
+        "seed": 44,
+        "bpm": 76,
+        "bars": 16,
+        "key": "C",
+        "mode": "major",
+        "progression": [
+          3,
+          4,
+          2,
+          5,
+          0,
+          2,
+          3,
+          5,
+          3,
+          4,
+          2,
+          5,
+          0,
+          2,
+          3,
+          5
+        ]
+      },
+      "created": "2026-12-05T15:08:15",
+      "license": "CC0-1.0 (procedurally generated)"
+    }
+  ]
+}
