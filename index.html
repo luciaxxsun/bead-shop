@@ -207,6 +207,11 @@ function load(){
     if(Array.isArray(state.unlocked)) state.unlocked = state.unlocked.map(k => k === 'moon' ? 'ring' : k);
     if(state.shape === 'moon') state.shape = 'ring';
     if(state.order && (!state.order.face || !state.order.face.top)) state.order.face = newFace();
+    if(state.order && !Array.isArray(state.order.colors) && state.order.color){
+      state.order.colors = [{k: state.order.color, name: state.order.colorName, n: state.order.count}];
+      state.order.total = state.order.count;
+      state.order.shapes = state.order.special ? [{k: state.order.special, name: state.order.specialName, n: 1}] : [];
+    }
     if(!Array.isArray(state.unlocked) || !state.unlocked.length) state.unlocked = ['round','square'];
     if(!Array.isArray(state.beads)) state.beads = [];
     if(!state.sparkle || typeof state.sparkle !== 'object') state.sparkle = {};
@@ -215,9 +220,9 @@ function load(){
 
 function slotCount(){
   const o = state.order;
-  const max = (o && o.type === 'necklace') ? 20 : 18;
+  const max = (o && o.type === 'necklace') ? 22 : 20;
   if(!o) return 12;
-  return Math.min(o.count + 2, max);
+  return Math.min(orderTotal(o) + 2, max);
 }
 
 /* ---------- 订单 ---------- */
@@ -230,32 +235,43 @@ const HINTS_BAD = {
   special: '客人还想要一颗'
 };
 
+function orderColors(o){ return o.colors || [{k:o.color, name:o.colorName, n:o.count}]; }
+function orderShapes(o){ return o.shapes || (o.special ? [{k:o.special, name:o.specialName, n:1}] : []); }
+function orderTotal(o){ return o.total || o.count || 0; }
+
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=a[i]; a[i]=a[j]; a[j]=t; }
+  return a;
+}
+
 function newOrder(){
   const type = Math.random() < 0.55 ? 'bracelet' : 'necklace';
-  const cols = COLORS;
-  const color = cols[Math.floor(Math.random()*cols.length)];
-  const count = 8 + Math.floor(Math.random()*7);          // 8~14
-  const unlockedSpecial = SHAPES.filter(s=>s.price>0 && state.unlocked.includes(s.k));
-  let special = null;
-  if(Math.random() < 0.7){
-    if(unlockedSpecial.length) special = unlockedSpecial[Math.floor(Math.random()*unlockedSpecial.length)];
+  // 2～3 种颜色，每种 2～5 颗
+  const pool = shuffle(COLORS.slice());
+  const nC = Math.random() < 0.5 ? 2 : 3;
+  const colors = pool.slice(0, nC).map(c=>({k:c.k, name:c.name, n: 2 + Math.floor(Math.random()*4)}));
+  const total = colors.reduce((s,c)=>s+c.n, 0);
+  // 1～2 种指定的珠子形状
+  const owned = SHAPES.filter(s=>s.k !== 'round' && state.unlocked.includes(s.k));
+  const shapes = [];
+  if(owned.length){
+    const sp = shuffle(owned.slice());
+    const nS = Math.min(sp.length, Math.random() < 0.55 ? 1 : 2);
+    for(let i=0;i<nS;i++) shapes.push({k:sp[i].k, name:sp[i].name, n: 1 + (Math.random() < 0.4 ? 1 : 0)});
   }
-  const price = 10 + Math.round(count*0.6) + (special? 6:0) + Math.floor(Math.random()*5);
+  const price = 10 + Math.round(total*0.7) + shapes.reduce((s,x)=>s+x.n*4, 0) + Math.floor(Math.random()*5);
   return {
     type, typeName: type==='bracelet' ? '手链' : '项链',
-    color: color.k, colorName: color.name,
-    count, special: special ? special.k : null,
-    specialName: special ? special.name : null,
-    price,
+    colors, total, shapes, price,
     who: CUSTOMER_NAMES[Math.floor(Math.random()*CUSTOMER_NAMES.length)],
     face: newFace()
   };
 }
 function orderText(o){
   let t = '我要一条' + o.typeName + '，';
-  t += '<span class="ask">' + o.colorName + '色</span>的，';
-  t += '大概 <span class="ask">' + o.count + ' 颗</span>';
-  if(o.special) t += '，还要有一颗<span class="ask">' + o.specialName + '</span>';
+  t += orderColors(o).map(c=>'<span class="ask">' + c.name + ' ' + c.n + ' 颗</span>').join('、');
+  const sh = orderShapes(o);
+  if(sh.length) t += '，还要 ' + sh.map(s=>'<span class="ask">' + s.n + ' 颗' + s.name + '</span>').join('、');
   t += ' ♪';
   return t;
 }
@@ -958,15 +974,20 @@ function clearBeads(){
 /* ---------- 验收 ---------- */
 function check(){
   const o = state.order, b = state.beads;
-  if(!b.length) return {ok:false, why:'还没串珠子呢'};
-  const total = b.length;
-  const countOf = (k)=> b.filter(x=>x.color===k).length;
-  const mainColor = countOf(o.color);
-  const reasons = [];
-  if(mainColor / total < 0.5) reasons.push('color');
-  if(Math.abs(total - o.count) > 2) reasons.push('count');
-  if(o.special && !b.some(x=>x.shape===o.special)) reasons.push('special');
-  return {ok: reasons.length === 0, reasons};
+  if(!o) return {ok:true};
+  if(!b.length) return {ok:false, r:'empty', msg:'还没串珠子呢'};
+  const cntC = {}, cntS = {};
+  b.forEach(x=>{ cntC[x.color] = (cntC[x.color]||0)+1; cntS[x.shape] = (cntS[x.shape]||0)+1; });
+  for(const c of orderColors(o)){
+    const have = cntC[c.k] || 0;
+    if(have < c.n) return {ok:false, r:'color', msg: c.name + '还要 ' + (c.n-have) + ' 颗'};
+    if(have > c.n) return {ok:false, r:'color', msg: c.name + '多了 ' + (have-c.n) + ' 颗，拆几颗吧'};
+  }
+  for(const s of orderShapes(o)){
+    const have = cntS[s.k] || 0;
+    if(have < s.n) return {ok:false, r:'shape', msg: '还要 ' + (s.n-have) + ' 颗' + s.name};
+  }
+  return {ok:true};
 }
 function deliver(){
   if(!state.order) return;
@@ -986,7 +1007,6 @@ function deliver(){
     const thanks = THANKS[Math.floor(Math.random()*THANKS.length)];
     thanksUntil = performance.now() + 2100;
     showBubble('<b>' + state.order.who + '：</b>' + thanks + '<br><span style="color:#d1663f">钱 +' + state.order.price + '</span>');
-    // 有没有新珠子到货
     const arrived = SHAPES.filter(s=>s.need > 0 && !state.unlocked.includes(s.k) && state.delivered === s.need);
     toast(arrived.length ? ('新珠子到货啦：' + arrived[0].name + '！去「珠子盒」看看 ♪')
                          : ('成交！+' + state.order.price + ' 块钱 ♪'));
@@ -994,17 +1014,13 @@ function deliver(){
     save(); buildTray();
     setTimeout(()=>{ if(modalEl.classList.contains('show')) return; nextCustomer(); }, 2300);
   }else{
-    const r = res.reasons[0];
-    let msg = '';
-    if(r === 'color') msg = '颜色能不能多一点' + state.order.colorName + '色呀？';
-    if(r === 'count') msg = '我想要大概 ' + state.order.count + ' 颗，现在这条是 ' + state.beads.length + ' 颗哦';
-    if(r === 'special') msg = '还差一颗' + state.order.specialName + '呢～';
-    extraMsg = msg;
+    extraMsg = res.msg;
     renderOrder();
     beep(300,0.16,'sine',0.05);
-    toast(msg);
+    toast(res.msg);
   }
 }
+
 function nextCustomer(){
   state.order = newOrder();
   state.beads = [];
@@ -1022,23 +1038,23 @@ function renderOrder(){
   if(performance.now() < thanksUntil) return;
   const o = state.order;
   if(!o){ bubbleEl.classList.remove('show'); return; }
-  const n = state.beads.length;
-  const cnt = {};
-  state.beads.forEach(b=>{ cnt[b.color] = (cnt[b.color]||0)+1; });
-  const mainN = cnt[o.color] || 0;
-  const okCount = Math.abs(n - o.count) <= 2;
-  const okColor = n > 0 && mainN / n >= 0.5;
-  const spN = o.special ? state.beads.filter(b=>b.shape === o.special).length : 0;
-  const okSp = !o.special || spN > 0;
+  const cntC = {}, cntS = {};
+  state.beads.forEach(b=>{ cntC[b.color] = (cntC[b.color]||0)+1; cntS[b.shape] = (cntS[b.shape]||0)+1; });
+  let chips = '';
+  for(const c of orderColors(o)){
+    const have = cntC[c.k] || 0;
+    chips += '<span class="' + (have === c.n ? 'ok' : '') + '">' + c.name + ' ' + have + '/' + c.n + '</span>';
+  }
+  for(const s of orderShapes(o)){
+    const have = cntS[s.k] || 0;
+    chips += '<span class="' + (have >= s.n ? 'ok' : 'diff') + '">' + s.name + ' ' + have + '/' + s.n + '</span>';
+  }
   let html = '<b>' + o.who + '：</b>' + orderText(o);
   if(extraMsg) html += '<div class="warn">' + extraMsg + '</div>';
-  html += '<div class="prog">' +
-    '<span class="' + (okCount ? 'ok' : '') + '">' + n + '/' + o.count + ' 颗</span>' +
-    '<span class="' + (okColor ? 'ok' : '') + '">' + o.colorName + '色 ' + mainN + '</span>' +
-    (o.special ? '<span class="' + (okSp ? 'ok' : '') + '">' + o.specialName + ' ' + spN + '</span>' : '') +
-    '</div>';
+  html += '<div class="prog">' + chips + '</div>';
   showBubble(html);
 }
+
 function toast(msg){
   hintEl.textContent = msg;
   hintEl.classList.add('show');
@@ -1257,8 +1273,8 @@ window.__gameforge = {
 window.__act = {
   start(){ startGame(); },
   state(){ return {beads: state.beads.length, money: state.money,
-    order: state.order ? {type: state.order.type, color: state.order.color, count: state.order.count,
-                          special: state.order.special, price: state.order.price} : null,
+    order: state.order ? {type: state.order.type, colors: orderColors(state.order), shapes: orderShapes(state.order),
+                          total: orderTotal(state.order), price: state.order.price} : null,
     delivered: state.delivered, shape: state.shape, color: state.color}; },
   add(n){
     n = n || 1;
@@ -1272,8 +1288,14 @@ window.__act = {
   fillPerfect(){
     const o = state.order;
     state.beads = [];
-    for(let i=0;i<o.count;i++) state.beads.push({shape:'round', color:o.color});
-    if(o.special) state.beads[Math.floor(o.count/2)].shape = o.special;
+    orderColors(o).forEach(c=>{ for(let i=0;i<c.n;i++) state.beads.push({shape:'round', color:c.k}); });
+    orderShapes(o).forEach(s=>{
+      let need = s.n;
+      for(let i=0;i<state.beads.length && need>0;i++){
+        if(state.beads[i].shape === 'round'){ state.beads[i].shape = s.k; need--; }
+      }
+    });
+    state.beads = shuffle(state.beads);
     buildTray(); save();
     return state.beads.length;
   },
