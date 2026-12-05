@@ -36,6 +36,10 @@
     background:#fffdf8;border-right:2px solid var(--line);border-bottom:2px solid var(--line);
     transform:rotate(45deg)}
   #bubble .ask{color:#c2532f;font-weight:600}
+  #bubble .prog{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  #bubble .prog span{font-size:12px;background:#f1e7d6;color:#8a7761;border-radius:9px;padding:1px 8px}
+  #bubble .prog span.ok{background:#dff0d2;color:#4c8a3f}
+  #bubble .warn{margin-top:6px;font-size:13px;color:#c2532f}
   #hint{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:rgba(91,74,58,.9);
     color:#fff;font-size:14px;padding:7px 16px;border-radius:18px;opacity:0;transition:opacity .2s;
     white-space:nowrap;max-width:88%;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
@@ -51,7 +55,7 @@
   .shape.on{border-color:#d1663f;background:#fff3e9;box-shadow:0 0 0 2px #f3c6a8 inset}
   .shape.lock{opacity:.55}
   .shape .price{position:absolute;right:-4px;bottom:-6px;font-size:11px;background:#ffd98a;
-    border:1px solid #d9b46a;border-radius:9px;padding:0 5px;color:#7a5a20}
+    border:1px solid #d9b46a;border-radius:9px;padding:0 5px;color:#7a5a20;white-space:nowrap}
   .beadbtn{width:42px;height:42px;flex:0 0 auto;border-radius:50%;border:none;background:transparent;
     cursor:pointer;padding:0;position:relative}
   .beadbtn.on:after{content:"";position:absolute;inset:-3px;border:2px dashed #d1663f;border-radius:50%}
@@ -77,8 +81,12 @@
   #card button.main{background:var(--pink);color:#fff;border-color:#cf7192;box-shadow:0 3px 0 #cf7192}
   #shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin:8px 0}
   .sh{border:2px solid var(--line);border-radius:14px;padding:8px 4px;background:#fffdf8}
+  .sh.locked{background:#f6efe3;opacity:.86}
   .sh span{display:block;font-size:12px;margin-top:2px;color:#7d6b5c}
-  .sh button{margin-top:5px;font-size:13px;padding:5px 10px}
+  .sh button{margin-top:4px;font-size:13px;padding:4px 10px}
+  #shop button[data-spark]{font-size:11px;padding:1px 8px;border-radius:9px;margin:3px 0 0;
+    background:#fff4dc;border:1.5px solid #e6cf9f;color:#a9803c;box-shadow:0 2px 0 #e6cf9f;
+    white-space:nowrap;line-height:1.5}
   @media (max-height: 480px){
     #tray{padding:4px 8px 5px;gap:4px}
     .shape{width:36px;height:36px;border-radius:10px}
@@ -149,12 +157,18 @@ const COLORS = [
   {k:'white',  name:'米白', c:'#f7efdd'}
 ];
 const SHAPES = [
-  {k:'round',  name:'圆珠', price:0},
-  {k:'square', name:'方珠', price:0},
-  {k:'star',   name:'星星', price:18},
-  {k:'heart',  name:'爱心', price:26},
-  {k:'flower', name:'小花', price:34},
-  {k:'moon',   name:'月亮', price:44}
+  {k:'round',     name:'圆珠',   price:0,   need:0},
+  {k:'square',    name:'方糖',   price:0,   need:0},
+  {k:'ring',      name:'小圈',   price:12,  need:0},
+  {k:'star',      name:'星星',   price:18,  need:2},
+  {k:'heart',     name:'爱心',   price:24,  need:4},
+  {k:'drop',      name:'水滴',   price:30,  need:6},
+  {k:'flower',    name:'小花',   price:38,  need:9},
+  {k:'triangle',  name:'三角',   price:46,  need:12},
+  {k:'candy',     name:'糖果',   price:56,  need:15},
+  {k:'cloud',     name:'云朵',   price:70,  need:19},
+  {k:'butterfly', name:'蝴蝶',   price:90,  need:23},
+  {k:'rainbow',   name:'彩虹珠', price:150, need:30}
 ];
 const SHOP_NAME = '小爱的手作店';
 
@@ -167,15 +181,17 @@ let state = {
   beads: [],              // [{shape,color}]
   order: null,            // {type, typeName, color, colorName, count, special, price, who}
   delivered: 0,
+  sparkle: {},            // {shape:true} 升级成闪亮版
   muted: false
 };
+const SPARKLE_COST = 60;
 const SAVE = 'beadshop.v1';
 
 function save(){
   try{ localStorage.setItem(SAVE, JSON.stringify({
     money: state.money, unlocked: state.unlocked, delivered: state.delivered,
     muted: state.muted, beads: state.beads, order: state.order,
-    shape: state.shape, color: state.color
+    shape: state.shape, color: state.color, sparkle: state.sparkle || {}
   })); }catch(e){}
 }
 function load(){
@@ -184,8 +200,12 @@ function load(){
     if(!raw) return;
     const o = JSON.parse(raw);
     Object.assign(state, o);
+    if(Array.isArray(state.unlocked)) state.unlocked = state.unlocked.map(k => k === 'moon' ? 'ring' : k);
+    if(state.shape === 'moon') state.shape = 'ring';
+    if(state.order && (!state.order.face || !state.order.face.top)) state.order.face = newFace();
     if(!Array.isArray(state.unlocked) || !state.unlocked.length) state.unlocked = ['round','square'];
     if(!Array.isArray(state.beads)) state.beads = [];
+    if(!state.sparkle || typeof state.sparkle !== 'object') state.sparkle = {};
   }catch(e){}
 }
 
@@ -225,14 +245,6 @@ function newOrder(){
     price,
     who: CUSTOMER_NAMES[Math.floor(Math.random()*CUSTOMER_NAMES.length)],
     face: newFace()
-  };
-}
-function newFace(){
-  return {
-    skin: ['#f7d6b8','#eec39a','#d8a878'][Math.floor(Math.random()*3)],
-    hair: ['#4a3628','#7a4a2a','#2f2a24','#a5642f','#6b4a8a'][Math.floor(Math.random()*5)],
-    shirt: ['#8fc4d8','#e8a0a8','#a8d0a0','#e5c07b','#b0a8df'][Math.floor(Math.random()*5)],
-    style: Math.floor(Math.random()*3)
   };
 }
 function orderText(o){
@@ -361,7 +373,7 @@ function stringPath(g, type, tMax){
 /* ---------- 画珠子 ---------- */
 function beadPath(g, shape, r){
   g.beginPath();
-  if(shape === 'round'){
+  if(shape === 'round' || shape === 'rainbow'){
     g.arc(0,0,r,0,Math.PI*2);
   }else if(shape === 'square'){
     const s = r*0.82, k = r*0.28;
@@ -392,9 +404,54 @@ function beadPath(g, shape, r){
       g.moveTo(cx + r*0.5, cy);
       g.arc(cx, cy, r*0.52, 0, Math.PI*2);
     }
-  }else if(shape === 'moon'){
+  }else if(shape === 'ring'){
     g.arc(0,0,r*1.02,0,Math.PI*2,false);
-    g.arc(r*0.42,-r*0.12,r*0.92,0,Math.PI*2,true);
+    g.moveTo(r*0.44, 0);
+    g.arc(0,0,r*0.44,0,Math.PI*2,true);
+  }else if(shape === 'drop'){
+    g.moveTo(0, -r*1.1);
+    g.bezierCurveTo(r*0.62, -r*0.35, r*0.92, r*0.16, r*0.86, r*0.44);
+    g.bezierCurveTo(r*0.78, r*1.02, -r*0.78, r*1.02, -r*0.86, r*0.44);
+    g.bezierCurveTo(-r*0.92, r*0.16, -r*0.62, -r*0.35, 0, -r*1.1);
+    g.closePath();
+  }else if(shape === 'triangle'){
+    const R = r*1.12;
+    for(let i=0;i<3;i++){
+      const a = -Math.PI/2 + i*Math.PI*2/3;
+      const x = Math.cos(a)*R, y = Math.sin(a)*R;
+      i ? g.lineTo(x,y) : g.moveTo(x,y);
+    }
+    g.closePath();
+  }else if(shape === 'candy'){
+    const w = r*0.78, h = r*0.72, k = r*0.22;
+    g.moveTo(-w+k,-h); g.lineTo(w-k,-h); g.quadraticCurveTo(w,-h,w,-h+k);
+    g.lineTo(w,h-k); g.quadraticCurveTo(w,h,w-k,h);
+    g.lineTo(-w+k,h); g.quadraticCurveTo(-w,h,-w,h-k);
+    g.lineTo(-w,-h+k); g.quadraticCurveTo(-w,-h,-w+k,-h);
+    g.closePath();
+    // 两头糖纸
+    g.moveTo(-w*0.98,-h*0.62); g.lineTo(-r*1.34,0); g.lineTo(-w*0.98,h*0.62); g.closePath();
+    g.moveTo(w*0.98,-h*0.62); g.lineTo(r*1.34,0); g.lineTo(w*0.98,h*0.62); g.closePath();
+  }else if(shape === 'cloud'){
+    const s = r*1.12;
+    g.moveTo(-s*0.95, s*0.42);
+    g.bezierCurveTo(-s*1.26, s*0.04, -s*0.96, -s*0.30, -s*0.60, -s*0.24);
+    g.bezierCurveTo(-s*0.58, -s*0.90, s*0.20, -s*0.94, s*0.30, -s*0.30);
+    g.bezierCurveTo(s*0.74, -s*0.52, s*1.22, -s*0.10, s*1.00, s*0.26);
+    g.bezierCurveTo(s*0.94, s*0.52, s*0.30, s*0.54, -s*0.95, s*0.42);
+    g.closePath();
+  }else if(shape === 'butterfly'){
+    // 上两片 + 下两片 + 身子
+    g.moveTo(0, -r*0.1);
+    g.bezierCurveTo(-r*0.2, -r*1.15, -r*1.12, -r*0.95, -r*0.62, -r*0.05);
+    g.bezierCurveTo(-r*1.1, -r*0.05, -r*0.95, r*0.92, -r*0.2, r*0.3);
+    g.lineTo(0, r*0.1);
+    g.lineTo(r*0.2, r*0.3);
+    g.bezierCurveTo(r*0.95, r*0.92, r*1.1, -r*0.05, r*0.62, -r*0.05);
+    g.bezierCurveTo(r*1.12, -r*0.95, r*0.2, -r*1.15, 0, -r*0.1);
+    g.closePath();
+    g.moveTo(r*0.001, -r*0.15);
+    g.ellipse(0, r*0.05, r*0.14, r*0.62, 0, 0, Math.PI*2);
   }
 }
 function bez(p0,p1,t){ return {x: p0.x+(p1.x-p0.x)*t, y: p0.y+(p1.y-p0.y)*t}; }
@@ -409,7 +466,15 @@ function drawBead(g, x, y, r, shape, colorKey, alpha){
   g.beginPath(); g.ellipse(0, r*0.72, r*0.92, r*0.34, 0, 0, Math.PI*2); g.fill();
   // 花瓣的芯要单独画
   beadPath(g, shape, r);
-  g.fillStyle = col;
+  if(shape === 'rainbow'){
+    const rg = g.createLinearGradient(-r, -r, r, r);
+    ['#ff5a5a','#ffa63d','#ffe63d','#5ed95e','#3db8f0','#8a6be8','#ff6bbe'].forEach((c,i,arr)=>{
+      rg.addColorStop(i/(arr.length-1), c);
+    });
+    g.fillStyle = rg;
+  }else{
+    g.fillStyle = col;
+  }
   g.fill('evenodd');
   // 描边
   g.lineWidth = Math.max(1.2, r*0.16);
@@ -423,67 +488,256 @@ function drawBead(g, x, y, r, shape, colorKey, alpha){
   }
   // 高光
   const grd = g.createRadialGradient(-r*0.36,-r*0.42,r*0.06,-r*0.36,-r*0.42,r*0.95);
-  grd.addColorStop(0,'rgba(255,255,255,.85)');
-  grd.addColorStop(0.35,'rgba(255,255,255,.28)');
+  grd.addColorStop(0,'rgba(255,255,255,' + (shape === 'rainbow' ? 0.32 : 0.85) + ')');
+  grd.addColorStop(0.35,'rgba(255,255,255,' + (shape === 'rainbow' ? 0.12 : 0.28) + ')');
   grd.addColorStop(1,'rgba(255,255,255,0)');
   beadPath(g, shape, r);
   g.fillStyle = grd; g.fill('evenodd');
+  // 闪亮版：珠子边上撒小星星
+  if(state.sparkle && state.sparkle[shape]){
+    const pts = [[-0.52,-0.52, 0.30], [0.58,0.10, 0.24], [-0.10,0.62, 0.20]];
+    for(const [px,py,ps] of pts){
+      const cx = r*px, cy = r*py, sr = r*ps;
+      g.beginPath();
+      g.moveTo(cx, cy-sr);
+      g.quadraticCurveTo(cx+sr*0.22, cy-sr*0.22, cx+sr, cy);
+      g.quadraticCurveTo(cx+sr*0.22, cy+sr*0.22, cx, cy+sr);
+      g.quadraticCurveTo(cx-sr*0.22, cy+sr*0.22, cx-sr, cy);
+      g.quadraticCurveTo(cx-sr*0.22, cy-sr*0.22, cx, cy-sr);
+      g.fillStyle = 'rgba(255,255,255,.95)'; g.fill();
+      g.strokeStyle = 'rgba(255,214,110,.85)'; g.lineWidth = Math.max(0.6, r*0.05); g.stroke();
+    }
+  }
   g.restore();
 }
 
 /* ---------- 客人 ---------- */
+const SKINS = ['#fbe0c8','#f6d0b0','#e9bd97'];
+const HAIRS = ['#5a3a26','#7a4a2a','#2f2a24','#a5642f','#6b4a8a','#c46a3a'];
+const TOPS  = ['#8fc4d8','#f2a9bc','#a8d0a0','#f0c987','#b3aae6','#f2938a','#9ad4c4'];
+function newFace(){
+  return {
+    skin: SKINS[Math.floor(Math.random()*SKINS.length)],
+    hair: HAIRS[Math.floor(Math.random()*HAIRS.length)],
+    top:  TOPS[Math.floor(Math.random()*TOPS.length)],
+    style: Math.floor(Math.random()*6),      // 发型
+    acc:   Math.floor(Math.random()*5)       // 发饰
+  };
+}
+function shade(hex, k){
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n>>16)&255, g2 = (n>>8)&255, b = n&255;
+  r = Math.max(0, Math.min(255, Math.round(r*k)));
+  g2 = Math.max(0, Math.min(255, Math.round(g2*k)));
+  b = Math.max(0, Math.min(255, Math.round(b*k)));
+  return 'rgb(' + r + ',' + g2 + ',' + b + ')';
+}
 function drawCustomer(g, x, y, face, t, happy){
-  const bob = Math.sin(t*2)*1.6;
-  const skin = face.skin, hair = face.hair, shirt = face.shirt;
+  const bob = Math.sin(t*1.9)*1.2;
+  const skin = face.skin, hair = face.hair, top = face.top;
+  const hairDark = shade(hair, 0.8);
+  const skinDark = shade(skin, 0.94);
+  const st = face.style;
   g.save();
   g.translate(x, y + bob);
+
   // 影子
-  g.fillStyle = 'rgba(120,90,60,.18)';
-  g.beginPath(); g.ellipse(0, 78, 40, 10, 0, 0, Math.PI*2); g.fill();
-  // 身体
+  g.fillStyle = 'rgba(120,90,60,.15)';
+  g.beginPath(); g.ellipse(0, 79, 38, 8, 0, 0, Math.PI*2); g.fill();
+
+  // ① 后面的头发（在身体后面）
+  g.fillStyle = hairDark;
+  if(st === 0){                                  // 长直发：两片垂到肩膀
+    g.beginPath();
+    g.moveTo(-25, -20);
+    g.bezierCurveTo(-34, 20, -33, 46, -30, 58);
+    g.quadraticCurveTo(-18, 60, -16, 50);
+    g.quadraticCurveTo(-20, 20, -18, -16);
+    g.closePath(); g.fill();
+    g.beginPath();
+    g.moveTo(25, -20);
+    g.bezierCurveTo(34, 20, 33, 46, 30, 58);
+    g.quadraticCurveTo(18, 60, 16, 50);
+    g.quadraticCurveTo(20, 20, 18, -16);
+    g.closePath(); g.fill();
+  }else if(st === 2){                            // 低马尾（右边一束）
+    g.beginPath();
+    g.moveTo(18, -6);
+    g.bezierCurveTo(34, 4, 34, 34, 28, 50);
+    g.quadraticCurveTo(20, 52, 18, 42);
+    g.bezierCurveTo(22, 24, 20, 10, 14, 0);
+    g.closePath(); g.fill();
+  }else if(st === 4){                            // 双马尾
+    for(const sgn of [-1, 1]){
+      g.beginPath();
+      g.moveTo(sgn*18, -12);
+      g.bezierCurveTo(sgn*36, -6, sgn*36, 26, sgn*30, 44);
+      g.quadraticCurveTo(sgn*22, 46, sgn*20, 36);
+      g.bezierCurveTo(sgn*24, 18, sgn*22, 2, sgn*14, -6);
+      g.closePath(); g.fill();
+    }
+  }
+
+  // ② 身体
   g.beginPath();
-  g.moveTo(-34, 78); g.quadraticCurveTo(-36, 18, 0, 14); g.quadraticCurveTo(36, 18, 34, 78);
+  g.moveTo(-30, 79);
+  g.quadraticCurveTo(-34, 30, -13, 17);
+  g.lineTo(13, 17);
+  g.quadraticCurveTo(34, 30, 30, 79);
   g.closePath();
-  g.fillStyle = shirt; g.fill();
-  g.strokeStyle = 'rgba(90,60,40,.25)'; g.lineWidth = 2; g.stroke();
-  // 手
+  g.fillStyle = top; g.fill();
+  g.strokeStyle = 'rgba(110,80,55,.20)'; g.lineWidth = 1.8; g.stroke();
+  // 领口
+  g.beginPath();
+  g.moveTo(-12.5, 18); g.quadraticCurveTo(0, 31, 12.5, 18);
+  g.strokeStyle = shade(top, 0.87); g.lineWidth = 3; g.stroke();
+  // 手臂
   g.fillStyle = skin;
-  g.beginPath(); g.ellipse(-33, 54, 7.5, 11, -0.2, 0, Math.PI*2); g.fill();
-  g.beginPath(); g.ellipse(33, 54, 7.5, 11, 0.2, 0, Math.PI*2); g.fill();
-  // 头
-  g.beginPath(); g.ellipse(0, -14, 27, 29, 0, 0, Math.PI*2);
-  g.fillStyle = skin; g.fill();
-  g.strokeStyle = 'rgba(90,60,40,.22)'; g.lineWidth = 2; g.stroke();
-  // 头发
+  g.beginPath(); g.ellipse(-31, 53, 6.4, 11, -0.14, 0, Math.PI*2); g.fill();
+  g.beginPath(); g.ellipse(31, 53, 6.4, 11, 0.14, 0, Math.PI*2); g.fill();
+  // 脖子
+  g.fillStyle = skinDark;
+  g.beginPath(); g.moveTo(-6.5, 2); g.lineTo(6.5, 2); g.lineTo(6.5, 17); g.lineTo(-6.5, 17); g.closePath(); g.fill();
+
+  // ③ 头发整体（比脸大一圈，等于发型轮廓）
   g.fillStyle = hair;
-  if(face.style === 0){
-    g.beginPath(); g.ellipse(0, -26, 28, 20, 0, Math.PI, Math.PI*2); g.fill();
-    g.fillRect(-28, -28, 6, 16); g.fillRect(22, -28, 6, 16);
-  }else if(face.style === 1){
-    g.beginPath(); g.ellipse(0, -25, 29, 22, 0, Math.PI*0.98, Math.PI*2.02); g.fill();
-    g.beginPath(); g.ellipse(-26, -8, 8, 20, 0.2, 0, Math.PI*2); g.fill();
-    g.beginPath(); g.ellipse(26, -8, 8, 20, -0.2, 0, Math.PI*2); g.fill();
-  }else{
-    g.beginPath(); g.ellipse(0, -24, 28, 19, 0, Math.PI, Math.PI*2); g.fill();
-    g.beginPath(); g.arc(24, -34, 10, 0, Math.PI*2); g.fill();
+  g.beginPath(); g.ellipse(0, -14, 26, 27.5, 0, 0, Math.PI*2); g.fill();
+  // 丸子头
+  if(st === 2){
+    g.beginPath(); g.arc(0, -40, 10.5, 0, Math.PI*2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.12)';
+    g.beginPath(); g.arc(-3, -43, 4.6, 0, Math.PI*2); g.fill();
+    g.fillStyle = hair;
   }
-  // 眼睛（会眨）
-  const blink = (t % 4.2) < 0.12;
-  g.fillStyle = '#3f342c';
+
+  // ④ 脸（比头发小，四周留出发际线）
+  g.beginPath(); g.ellipse(0, -8, 21.5, 22.5, 0, 0, Math.PI*2);
+  g.fillStyle = skin; g.fill();
+  // 耳朵
+  g.beginPath(); g.ellipse(-21, -5, 4.4, 6, 0, 0, Math.PI*2); g.fill();
+  g.beginPath(); g.ellipse(21, -5, 4.4, 6, 0, 0, Math.PI*2); g.fill();
+
+  // ⑤ 刘海（压在脸上）
+  g.fillStyle = hair;
+  g.beginPath();
+  if(st === 1){                                  // 中分：两边分开
+    g.moveTo(-21, -24);
+    g.quadraticCurveTo(-16, -34, 0, -33);
+    g.quadraticCurveTo(16, -34, 21, -24);
+    g.quadraticCurveTo(12, -26, 3, -22.5);
+    g.quadraticCurveTo(-10, -26, -21, -24);
+  }else if(st === 3){                            // 斜刘海（从右往左扫）
+    g.moveTo(-21, -20);
+    g.quadraticCurveTo(-14, -32, 4, -32);
+    g.quadraticCurveTo(20, -31, 21, -18);
+    g.quadraticCurveTo(12, -25, -2, -24);
+    g.quadraticCurveTo(-14, -22, -21, -20);
+  }else if(st === 5){                            // 空气刘海（薄，带小分叉）
+    g.moveTo(-21, -22);
+    g.quadraticCurveTo(-16, -33, 0, -33);
+    g.quadraticCurveTo(16, -33, 21, -22);
+    g.quadraticCurveTo(13, -26, 7, -21.5);
+    g.quadraticCurveTo(2, -25, -5, -21.5);
+    g.quadraticCurveTo(-13, -26, -21, -22);
+  }else{                                         // 齐刘海
+    g.moveTo(-21, -20);
+    g.quadraticCurveTo(-20, -32, 0, -32);
+    g.quadraticCurveTo(20, -32, 21, -20);
+    g.quadraticCurveTo(10, -25, 0, -24);
+    g.quadraticCurveTo(-10, -25, -21, -20);
+  }
+  g.closePath(); g.fill();
+  // 两侧鬓角
+  g.beginPath();
+  g.moveTo(-21, -22);
+  g.quadraticCurveTo(-25, -8, -22, 2);
+  g.quadraticCurveTo(-19, -6, -17, -18);
+  g.closePath(); g.fill();
+  g.beginPath();
+  g.moveTo(21, -22);
+  g.quadraticCurveTo(25, -8, 22, 2);
+  g.quadraticCurveTo(19, -6, 17, -18);
+  g.closePath(); g.fill();
+  // 发丝高光
+  g.strokeStyle = 'rgba(255,255,255,.20)'; g.lineWidth = 2.2; g.lineCap='round';
+  g.beginPath(); g.moveTo(-11, -29); g.quadraticCurveTo(-3, -32, 5, -30); g.stroke();
+
+  // ⑥ 眉毛
+  g.strokeStyle = hairDark; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(-13.5, -15); g.quadraticCurveTo(-10, -17, -6.5, -15.5); g.stroke();
+  g.beginPath(); g.moveTo(6.5, -15.5); g.quadraticCurveTo(10, -17, 13.5, -15); g.stroke();
+
+  // ⑦ 眼睛
+  const blink = (t % 4.6) < 0.12;
+  const ex = 8.6, ey = -8;
   if(blink){
-    g.fillRect(-12, -12, 8, 2); g.fillRect(4, -12, 8, 2);
+    g.strokeStyle = '#4a3a30'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(-ex-3.2, ey+1); g.lineTo(-ex+3.2, ey+1); g.stroke();
+    g.beginPath(); g.moveTo(ex-3.2, ey+1); g.lineTo(ex+3.2, ey+1); g.stroke();
   }else{
-    g.beginPath(); g.arc(-8, -13, 3.2, 0, Math.PI*2); g.fill();
-    g.beginPath(); g.arc(8, -13, 3.2, 0, Math.PI*2); g.fill();
+    g.fillStyle = '#fffdf8';
+    g.beginPath(); g.ellipse(-ex, ey, 4.4, 5.2, 0, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.ellipse(ex, ey, 4.4, 5.2, 0, 0, Math.PI*2); g.fill();
+    g.fillStyle = '#6b5142';
+    g.beginPath(); g.ellipse(-ex, ey+0.4, 2.7, 3.4, 0, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.ellipse(ex, ey+0.4, 2.7, 3.4, 0, 0, Math.PI*2); g.fill();
+    g.fillStyle = '#2a211c';
+    g.beginPath(); g.ellipse(-ex, ey+0.6, 1.4, 1.9, 0, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.ellipse(ex, ey+0.6, 1.4, 1.9, 0, 0, Math.PI*2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.95)';
+    g.beginPath(); g.arc(-ex-1.3, ey-1.5, 1.4, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.arc(ex-1.3, ey-1.5, 1.4, 0, Math.PI*2); g.fill();
+    g.strokeStyle = '#4a3a30'; g.lineWidth = 1.4;
+    g.beginPath(); g.arc(-ex, ey, 4.6, Math.PI*1.14, Math.PI*1.9); g.stroke();
+    g.beginPath(); g.arc(ex, ey, 4.6, Math.PI*1.1, Math.PI*1.86); g.stroke();
   }
-  // 腮红 + 嘴
-  g.fillStyle = 'rgba(238,127,160,.45)';
-  g.beginPath(); g.ellipse(-15, -4, 5, 3, 0, 0, Math.PI*2); g.fill();
-  g.beginPath(); g.ellipse(15, -4, 5, 3, 0, 0, Math.PI*2); g.fill();
-  g.strokeStyle = '#3f342c'; g.lineWidth = 2; g.beginPath();
-  if(happy) g.arc(0, -2, 7, 0.15, Math.PI-0.15);
-  else g.arc(0, -4, 5, 0.25, Math.PI-0.25);
+
+  // ⑧ 腮红、鼻子、嘴
+  g.fillStyle = 'rgba(240,130,150,.28)';
+  g.beginPath(); g.ellipse(-13.5, 1.5, 5.4, 3.1, 0, 0, Math.PI*2); g.fill();
+  g.beginPath(); g.ellipse(13.5, 1.5, 5.4, 3.1, 0, 0, Math.PI*2); g.fill();
+  g.strokeStyle = shade(skin, 0.84); g.lineWidth = 1.3;
+  g.beginPath(); g.moveTo(0, -2.5); g.lineTo(0.6, -0.6); g.stroke();
+  g.strokeStyle = '#a85a55'; g.lineWidth = 1.9;
+  g.beginPath();
+  if(happy) g.arc(0, 0.5, 5.4, 0.15, Math.PI-0.15);
+  else g.arc(0, -1.5, 4.2, 0.32, Math.PI-0.32);
   g.stroke();
+
+  // ⑨ 发饰
+  g.save();
+  g.translate(15, -25);
+  if(face.acc === 0){            // 小花
+    g.fillStyle = '#f6a6c0';
+    for(let i=0;i<5;i++){ const a=i*Math.PI*2/5; g.beginPath(); g.arc(Math.cos(a)*4, Math.sin(a)*4, 2.9, 0, Math.PI*2); g.fill(); }
+    g.fillStyle = '#ffe07a'; g.beginPath(); g.arc(0,0,2.1,0,Math.PI*2); g.fill();
+  }else if(face.acc === 1){      // 蝴蝶结
+    g.fillStyle = '#f28fa8';
+    g.beginPath(); g.moveTo(0,0); g.quadraticCurveTo(-10,-6.5,-8.4,2.8); g.quadraticCurveTo(-6.6,7.4,0,0); g.fill();
+    g.beginPath(); g.moveTo(0,0); g.quadraticCurveTo(10,-6.5,8.4,2.8); g.quadraticCurveTo(6.6,7.4,0,0); g.fill();
+    g.fillStyle = '#e56d8c'; g.beginPath(); g.arc(0,0,2.3,0,Math.PI*2); g.fill();
+  }else if(face.acc === 2){      // 小星星
+    g.fillStyle = '#ffd66b'; g.strokeStyle = '#e0b23f'; g.lineWidth = 0.9;
+    g.beginPath();
+    for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, r=i%2?2.8:6;
+      const px=Math.cos(a)*r, py=Math.sin(a)*r; i?g.lineTo(px,py):g.moveTo(px,py); }
+    g.closePath(); g.fill(); g.stroke();
+  }else if(face.acc === 3){      // 小叶子
+    g.fillStyle = '#8ccf78';
+    g.beginPath(); g.ellipse(-3.6, 0, 4.6, 2.8, -0.6, 0, Math.PI*2); g.fill();
+    g.beginPath(); g.ellipse(3.6, -1, 4.6, 2.8, 0.5, 0, Math.PI*2); g.fill();
+    g.strokeStyle = '#6aa85a'; g.lineWidth = 1.1;
+    g.beginPath(); g.moveTo(0,4.6); g.lineTo(0,-1); g.stroke();
+  }
+  g.restore();
+
+  // ⑩ 眼镜（acc 4）
+  if(face.acc === 4){
+    g.strokeStyle = 'rgba(90,70,55,.72)'; g.lineWidth = 1.7;
+    g.beginPath(); g.arc(-ex, ey, 6.6, 0, Math.PI*2); g.stroke();
+    g.beginPath(); g.arc(ex, ey, 6.6, 0, Math.PI*2); g.stroke();
+    g.beginPath(); g.moveTo(-2, ey); g.lineTo(2, ey); g.stroke();
+  }
   g.restore();
 }
 
@@ -584,25 +838,29 @@ function buildTray(){
   const sr = document.getElementById('shapeRow');
   sr.innerHTML = '';
   SHAPES.forEach(s=>{
-    const locked = s.price > 0 && !state.unlocked.includes(s.k);
+    const st = shapeState(s);
+    const locked = st !== 'owned';
     const d = document.createElement('div');
     d.className = 'shape' + (state.shape===s.k ? ' on' : '') + (locked ? ' lock' : '');
-    d.title = s.name;
+    d.title = s.name + (st === 'coming' ? '（再做 ' + (s.need-state.delivered) + ' 件到货）' : st === 'owned' ? '' : '（钱 ' + s.price + '）');
     const c = document.createElement('canvas');
     c.width = 34; c.height = 34;
     const g = c.getContext('2d');
     g.translate(17,17);
-    drawBead(g, 0, 0, 10.5, s.k, locked ? 'white' : state.color);
+    drawBead(g, 0, 0, 10.5, s.k, state.color);
     c.style.width = '34px'; c.style.height = '34px';
+    if(locked) c.style.opacity = '0.45';
     d.appendChild(c);
     if(locked){
       const p = document.createElement('div');
-      p.className = 'price'; p.textContent = '钱 ' + s.price;
+      p.className = 'price';
+      p.textContent = st === 'coming' ? ('再' + (s.need-state.delivered) + '件') : ('钱 ' + s.price);
       d.appendChild(p);
     }
     d.onclick = ()=>{
-      if(locked){ openShop(); toast('这个还没买呢，先去「珠子盒」看看'); return; }
-      state.shape = s.k; buildTray(); save(); playSfx('clack', 0.35);
+      if(st === 'owned'){ state.shape = s.k; buildTray(); save(); playSfx('clack', 0.35); }
+      else if(st === 'coming'){ openShop(); toast('再做 ' + (s.need-state.delivered) + ' 件，这个就到你店里啦'); }
+      else { openShop(); toast(st === 'poor' ? '钱还不够，先多做几单 ♪' : '去珠子盒买这个吧 ♪'); }
     };
     sr.appendChild(d);
   });
@@ -631,6 +889,7 @@ function buildTray(){
   if(gv) gv.classList.toggle('pulse', !!full);
   document.getElementById('money').textContent = state.money;
   document.getElementById('progress').textContent = '已做 ' + state.delivered + ' 件';
+  renderOrder();
 }
 
 /* ---------- 加珠子 ---------- */
@@ -638,6 +897,7 @@ function addBead(){
   if(!state.order) return false;
   if(state.beads.length >= slotCount()){ toast('串满啦！点「交给客人」吧 ♪'); return false; }
   state.beads.push({shape: state.shape, color: state.color});
+  extraMsg = '';
   pushEvent('bead', state.beads.length);
   playSfx('clack', 0.5);
   if(state.beads.length === slotCount()) setTimeout(()=>toast('串满一条啦！点「交给客人」♪'), 160);
@@ -692,18 +952,23 @@ function deliver(){
       c: ['#ee8fb0','#f2c744','#7cbf6a','#4a9ce0','#9a6fd6','#f2933c'][Math.floor(Math.random()*6)]
     });
     const thanks = THANKS[Math.floor(Math.random()*THANKS.length)];
+    thanksUntil = performance.now() + 2100;
     showBubble('<b>' + state.order.who + '：</b>' + thanks + '<br><span style="color:#d1663f">钱 +' + state.order.price + '</span>');
-    toast('成交！+' + state.order.price + ' 块钱 ♪');
+    // 有没有新珠子到货
+    const arrived = SHAPES.filter(s=>s.need > 0 && !state.unlocked.includes(s.k) && state.delivered === s.need);
+    toast(arrived.length ? ('新珠子到货啦：' + arrived[0].name + '！去「珠子盒」看看 ♪')
+                         : ('成交！+' + state.order.price + ' 块钱 ♪'));
     state.beads = [];
     save(); buildTray();
-    setTimeout(()=>{ if(modalEl.classList.contains('show')) return; nextCustomer(); }, 2200);
+    setTimeout(()=>{ if(modalEl.classList.contains('show')) return; nextCustomer(); }, 2300);
   }else{
     const r = res.reasons[0];
     let msg = '';
     if(r === 'color') msg = '颜色能不能多一点' + state.order.colorName + '色呀？';
     if(r === 'count') msg = '我想要大概 ' + state.order.count + ' 颗，现在这条是 ' + state.beads.length + ' 颗哦';
     if(r === 'special') msg = '还差一颗' + state.order.specialName + '呢～';
-    showBubble('<b>' + state.order.who + '：</b>' + msg);
+    extraMsg = msg;
+    renderOrder();
     beep(300,0.16,'sine',0.05);
     toast(msg);
   }
@@ -711,14 +976,36 @@ function deliver(){
 function nextCustomer(){
   state.order = newOrder();
   state.beads = [];
+  thanksUntil = 0; extraMsg = '';
   save(); buildTray();
-  showBubble('<b>' + state.order.who + '：</b>' + orderText(state.order));
+  renderOrder();
 }
+let thanksUntil = 0, extraMsg = '';
 function showBubble(html){
   bubbleEl.innerHTML = html;
   bubbleEl.classList.add('show');
-  clearTimeout(showBubble._t);
-  showBubble._t = setTimeout(()=>bubbleEl.classList.remove('show'), 9000);
+}
+// 客人的要求一直挂在旁边，边做边看她还差什么
+function renderOrder(){
+  if(performance.now() < thanksUntil) return;
+  const o = state.order;
+  if(!o){ bubbleEl.classList.remove('show'); return; }
+  const n = state.beads.length;
+  const cnt = {};
+  state.beads.forEach(b=>{ cnt[b.color] = (cnt[b.color]||0)+1; });
+  const mainN = cnt[o.color] || 0;
+  const okCount = Math.abs(n - o.count) <= 2;
+  const okColor = n > 0 && mainN / n >= 0.5;
+  const spN = o.special ? state.beads.filter(b=>b.shape === o.special).length : 0;
+  const okSp = !o.special || spN > 0;
+  let html = '<b>' + o.who + '：</b>' + orderText(o);
+  if(extraMsg) html += '<div class="warn">' + extraMsg + '</div>';
+  html += '<div class="prog">' +
+    '<span class="' + (okCount ? 'ok' : '') + '">' + n + '/' + o.count + ' 颗</span>' +
+    '<span class="' + (okColor ? 'ok' : '') + '">' + o.colorName + '色 ' + mainN + '</span>' +
+    (o.special ? '<span class="' + (okSp ? 'ok' : '') + '">' + o.specialName + ' ' + spN + '</span>' : '') +
+    '</div>';
+  showBubble(html);
 }
 function toast(msg){
   hintEl.textContent = msg;
@@ -728,29 +1015,67 @@ function toast(msg){
 }
 
 /* ---------- 珠子盒（买形状） ---------- */
+function shapeState(s){
+  if(s.price === 0 || state.unlocked.includes(s.k)) return 'owned';
+  if(state.delivered < s.need) return 'coming';
+  return state.money >= s.price ? 'buyable' : 'poor';
+}
+function nextComing(){
+  let best = null;
+  for(const s of SHAPES){
+    if(shapeState(s) === 'coming' && (!best || s.need < best.need)) best = s;
+  }
+  return best;
+}
 function openShop(){
-  let html = '<h2>珠子盒</h2><p>攒钱买新的珠子形状，客人要的东西就会更花哨 ♪</p><div id="shop">';
-  SHAPES.forEach(s=>{
-    const owned = s.price === 0 || state.unlocked.includes(s.k);
-    html += '<div class="sh">' + '<div style="font-size:32px;line-height:1">' + '<img src="' + beadDataURL(s.k, 26) + '" width="52" height="52" alt="">' + '</div>' +
-      '<span>' + s.name + '</span>' +
-      (owned ? '<span style="color:#7cbf6a">已经有了</span>'
-             : '<button data-buy="' + s.k + '">钱 ' + s.price + (state.money >= s.price ? '' : '（还差' + (s.price-state.money) + '）') + '</button>') +
-      '</div>';
-  });
+  if(!state.sparkle || typeof state.sparkle !== 'object') state.sparkle = {};
+  const nc = nextComing();
+  let html = '<h2>珠子盒</h2>';
+  html += '<p>' + (nc
+      ? '再做 <b>' + (nc.need - state.delivered) + '</b> 件，就有新珠子到货啦'
+      : (Object.keys(state.sparkle || {}).length < SHAPES.length
+          ? '所有珠子都到货啦！还能升级成 <b>闪亮版</b> ★'
+          : '全部珠子都是闪亮版啦，你是串珠大师！')) + '</p>';
+  html += '<div id="shop">';
+  for(const s of SHAPES){
+    const st = shapeState(s);
+    let tag = '';
+    if(st === 'owned'){
+      if(state.sparkle[s.k]) tag = '<span style="color:#d99b2b">闪亮版 ★</span>';
+      else if(state.money >= SPARKLE_COST) tag = '<span style="color:#7cbf6a">已经有了</span><br><button data-spark="' + s.k + '">+ 闪亮 ' + SPARKLE_COST + '</button>';
+      else tag = '<span style="color:#7cbf6a">已经有了</span><br><span style="color:#b08a5a">闪亮要 ' + SPARKLE_COST + ' 钱</span>';
+    }
+    else if(st === 'coming') tag = '<span style="color:#b08a5a">再做 ' + (s.need - state.delivered) + ' 件到货</span>';
+    else if(st === 'poor') tag = '<button disabled style="opacity:.55">钱 ' + s.price + '（差 ' + (s.price - state.money) + '）</button>';
+    else tag = '<button data-buy="' + s.k + '">钱 ' + s.price + '</button>';
+    html += '<div class="sh' + (st === 'owned' ? '' : ' locked') + '">' +
+      '<div><img src="' + beadDataURL(s.k, 26) + '" width="52" height="52" alt=""></div>' +
+      '<span>' + s.name + '</span>' + tag + '</div>';
+  }
   html += '</div><button class="main" data-close="1">关掉</button>';
   cardEl.innerHTML = html;
   modalEl.classList.add('show');
   cardEl.querySelectorAll('[data-buy]').forEach(b=>{
     b.onclick = ()=>{
       const s = SHAPES.find(x=>x.k === b.dataset.buy);
-      if(state.money < s.price){ toast('钱还不够，再做几件就有啦'); return; }
+      if(shapeState(s) !== 'buyable'){ toast('还买不了呢'); return; }
       state.money -= s.price;
       state.unlocked.push(s.k);
       state.shape = s.k;
       playSfx('buy', 0.6);
       save(); buildTray(); openShop();
       toast('买到啦！现在可以用' + s.name + '了');
+    };
+  });
+  cardEl.querySelectorAll('[data-spark]').forEach(b=>{
+    b.onclick = ()=>{
+      const k = b.dataset.spark;
+      if(state.money < SPARKLE_COST){ toast('钱还不够 ♪'); return; }
+      state.money -= SPARKLE_COST;
+      state.sparkle[k] = true;
+      playSfx('buy', 0.7);
+      save(); buildTray(); openShop();
+      toast('升级啦！这颗珠子会闪 ★');
     };
   });
   const cl = cardEl.querySelector('[data-close]');
@@ -849,7 +1174,7 @@ function startGame(){
   modalEl.classList.remove('show');
   mode = 'play';
   try{ if(!document.fullscreenElement){ const p = document.documentElement.requestFullscreen(); if(p&&p.catch) p.catch(()=>{}); } }catch(e){}
-  if(!state.order) nextCustomer(); else showBubble('<b>' + state.order.who + '：</b>' + orderText(state.order));
+  if(!state.order) nextCustomer(); else renderOrder();
   startBgm();
   beep(620,0.1,'sine',0.04);
   setTimeout(()=>toast('点下面的珠子，它就串上去了 ♪'), 600);
@@ -928,7 +1253,7 @@ window.__act = {
   check(){ return check(); },
   next(){ nextCustomer(); return this.state(); },
   hardReset(){ state = {money:0, unlocked:['round','square'], shape:'round', color:'pink',
-    beads:[], order:null, delivered:0, muted:true}; save(); buildTray(); nextCustomer(); return this.state(); }
+    beads:[], order:null, delivered:0, sparkle:{}, muted:true}; save(); buildTray(); nextCustomer(); return this.state(); }
 };
 
 /* ---------- 启动 ---------- */
