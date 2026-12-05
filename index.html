@@ -53,7 +53,8 @@
     background:#fffdf8;display:flex;align-items:center;justify-content:center;cursor:pointer;
     box-shadow:0 2px 0 #e0cfb6;position:relative}
   .shape.on{border-color:#d1663f;background:#fff3e9;box-shadow:0 0 0 2px #f3c6a8 inset}
-  .shape.lock{opacity:.55}
+  .shape.lock{opacity:.55;border-style:dashed}
+  .shape.buy{background:#fff8e8;border-color:#f0c46a;box-shadow:0 0 0 2px #ffe9b8 inset}
   .shape .price{position:absolute;right:-4px;bottom:-6px;font-size:11px;background:#ffd98a;
     border:1px solid #d9b46a;border-radius:9px;padding:0 5px;color:#7a5a20;white-space:nowrap}
   .beadbtn{width:42px;height:42px;flex:0 0 auto;border-radius:50%;border:none;background:transparent;
@@ -94,6 +95,9 @@
     .beadbtn{width:34px;height:34px}
     .act{height:32px;font-size:13px;padding:0 11px}
     #hud{font-size:12.5px;padding:3px 9px;top:6px;left:8px;gap:7px}
+    #bubble{font-size:13px;padding:7px 11px;line-height:1.45;border-radius:13px}
+    #bubble .prog{margin-top:4px;gap:5px}
+    #bubble .prog span{font-size:11px;padding:0 7px}
     #tools{right:8px;top:6px;gap:5px}
     #tools .tbtn{height:30px;min-width:34px;font-size:12px;padding:0 7px}
     #bubble{top:40px;left:6px;font-size:12.5px;padding:7px 10px;max-width:50%;line-height:1.45}
@@ -317,6 +321,29 @@ function resize(){
   const rot = document.getElementById('rot');
   const touch = ('ontouchstart' in window) || (navigator.maxTouchPoints||0) > 0;
   rot.style.display = (touch && innerHeight > innerWidth*1.15) ? 'flex' : 'none';
+  // 气泡贴着画布左上角，别飘到画布外面去
+  const gaW = gameArea.clientWidth, gaH = gameArea.clientHeight;
+  const cvW = W*scale, cvH = H*scale;
+  const cvLeft = Math.max(0, (gaW - cvW)/2), cvTop = Math.max(0, (gaH - cvH)/2);
+  const bb = document.getElementById('bubble');
+  const hud = document.getElementById('hud');
+  let hudBottom = 0;
+  if(hud){
+    const gr = gameArea.getBoundingClientRect(), hr = hud.getBoundingClientRect();
+    hudBottom = hr.bottom - gr.top;
+  }
+  if(cvLeft >= 190){
+    // 画布左边有一块空白：气泡站在那里，谁都不挡
+    bb.style.left = '10px';
+    bb.style.top = Math.round(Math.max(cvTop + 8, hudBottom + 8)) + 'px';
+    bb.style.maxWidth = Math.round(cvLeft - 18) + 'px';
+  }else{
+    let bx = cvLeft + 10, by = cvTop + 8;
+    if(hud && bx < cvLeft + 190) by = Math.max(by, hudBottom + 6);
+    bb.style.left = Math.round(bx) + 'px';
+    bb.style.top = Math.round(by) + 'px';
+    bb.style.maxWidth = Math.round(Math.min(cvW*0.62, gaW*0.62)) + 'px';
+  }
 }
 window.addEventListener('resize', resize);
 
@@ -778,7 +805,12 @@ function draw(now){
   ctx.restore();
 
   // 客人
-  if(state.order) drawCustomer(ctx, 108, 116, state.order.face, t, t < happyUntil);
+  if(state.order){
+    ctx.save();
+    ctx.translate(98, 176); ctx.scale(0.96, 0.96); ctx.translate(-98, -176);
+    drawCustomer(ctx, 98, 176, state.order.face, t, t < happyUntil);
+    ctx.restore();
+  }
 
   // 绳子和珠子
   const type = state.order ? state.order.type : 'bracelet';
@@ -811,7 +843,7 @@ function draw(now){
     ctx.restore();
   }
   // 手链系口（满了才系）
-  if(state.order && state.beads.length >= 6){
+  if(state.order && state.beads.length >= SLOTS - 1){
     // 两端的小结
     const s0 = pts[0], s1 = pts[SLOTS-1];
     ctx.fillStyle = 'rgba(180,140,95,.9)';
@@ -841,7 +873,7 @@ function buildTray(){
     const st = shapeState(s);
     const locked = st !== 'owned';
     const d = document.createElement('div');
-    d.className = 'shape' + (state.shape===s.k ? ' on' : '') + (locked ? ' lock' : '');
+    d.className = 'shape' + (state.shape===s.k ? ' on' : '') + (st === 'buyable' ? ' buy' : locked ? ' lock' : '');
     d.title = s.name + (st === 'coming' ? '（再做 ' + (s.need-state.delivered) + ' 件到货）' : st === 'owned' ? '' : '（钱 ' + s.price + '）');
     const c = document.createElement('canvas');
     c.width = 34; c.height = 34;
@@ -849,7 +881,7 @@ function buildTray(){
     g.translate(17,17);
     drawBead(g, 0, 0, 10.5, s.k, state.color);
     c.style.width = '34px'; c.style.height = '34px';
-    if(locked) c.style.opacity = '0.45';
+    if(st === 'coming') c.style.opacity = '0.4';
     d.appendChild(c);
     if(locked){
       const p = document.createElement('div');
