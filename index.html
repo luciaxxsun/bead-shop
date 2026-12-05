@@ -55,6 +55,8 @@
   .shape.on{border-color:#d1663f;background:#fff3e9;box-shadow:0 0 0 2px #f3c6a8 inset}
   .shape.lock{opacity:.55;border-style:dashed}
   .shape.buy{background:#fff8e8;border-color:#f0c46a;box-shadow:0 0 0 2px #ffe9b8 inset}
+  .shape.need{box-shadow:0 0 0 3px #ffd85e, 0 0 10px #ffe9a8}
+  .beadbtn.need{outline:3px solid #ffd85e;outline-offset:1px;border-radius:50%}
   .shape .price{position:absolute;right:-4px;bottom:-6px;font-size:11px;background:#ffd98a;
     border:1px solid #d9b46a;border-radius:9px;padding:0 5px;color:#7a5a20;white-space:nowrap}
   .beadbtn{width:42px;height:42px;flex:0 0 auto;border-radius:50%;border:none;background:transparent;
@@ -80,7 +82,13 @@
   #card button{font:inherit;font-size:15px;padding:9px 18px;border-radius:12px;border:2px solid #d9c3a5;
     background:#fffdf8;color:var(--ink);cursor:pointer;box-shadow:0 3px 0 #d9c3a5;margin:4px}
   #card button.main{background:var(--pink);color:#fff;border-color:#cf7192;box-shadow:0 3px 0 #cf7192}
-  #shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin:8px 0}
+  #card .sech{font-size:14px;margin:8px 0 3px;color:#8a6a4a;text-align:left}
+  #card .sh img{display:block;margin:0 auto}
+  #shop .sh{padding:5px 3px}
+  #shop .sh span{font-size:11.5px;margin-top:1px}
+  #card h2{margin:2px 0 4px}
+  #card p{margin:2px 0 4px;font-size:13px}
+  #shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:6px 0}
   .sh{border:2px solid var(--line);border-radius:14px;padding:8px 4px;background:#fffdf8}
   .sh.locked{background:#f6efe3;opacity:.86}
   .sh span{display:block;font-size:12px;margin-top:2px;color:#7d6b5c}
@@ -114,6 +122,7 @@
     <canvas id="cv" width="480" height="300"></canvas>
     <div id="hud"><span>串珠手作店</span><span>钱 <b id="money">0</b></span><span id="progress"></span></div>
     <div id="tools">
+      <div class="tbtn" id="btnStroll">去逛逛</div>
       <div class="tbtn" id="btnShop">珠子盒</div>
       <div class="tbtn" id="btnMute">声音</div>
       <div class="tbtn" id="btnFull">⛶</div>
@@ -176,6 +185,94 @@ const SHAPES = [
 ];
 const SHOP_NAME = '小爱的手作店';
 
+/* ---------- 去逛逛：店里的装饰 + 顺手的小工具 ---------- */
+const DECOR = [
+  {k:'banner', name:'彩旗',    price:25, x:250, y:40, bw:156, bh:26, draw(d){        // 小旗子
+      const cs = ['#ee8fb0','#f2c744','#7cbf6a','#4a9ce0','#f2933c','#9a6fd6'];
+      d.strokeStyle = 'rgba(150,110,70,.5)'; d.lineWidth = 1.6;
+      d.beginPath(); d.moveTo(-76, -8); d.quadraticCurveTo(0, 2, 76, -8); d.stroke();
+      for(let i=0;i<6;i++){
+        const px = -70 + i*28, py = -7 + Math.sin(i/6*Math.PI)*2;
+        d.fillStyle = cs[i%cs.length];
+        d.beginPath(); d.moveTo(px, py+1); d.lineTo(px+19, py+1); d.lineTo(px+9.5, py+16); d.closePath(); d.fill();
+      }
+    }},
+  {k:'lights', name:'灯串',    price:45, x:240, y:12, bw:462, bh:22, draw(d, t, short){       // 会闪的灯串
+      const span = short ? 76 : 228, N = short ? 7 : 24, step = span*2/N;
+      d.strokeStyle = 'rgba(150,110,70,.45)'; d.lineWidth = 1.4;
+      d.beginPath();
+      for(let i=0;i<=N;i++){ const px = -span + i*step, py = Math.sin(i/N*Math.PI*2.2)*5; i?d.lineTo(px,py):d.moveTo(px,py); }
+      d.stroke();
+      const cs = ['#ffd66b','#ff9db4','#8fd6ff','#b7e878'];
+      for(let i=0;i<N;i++){
+        const px = -span + i*step + step*0.5, py = Math.sin((i+0.5)/N*Math.PI*2.2)*5 + 3;
+        const tw = 0.55 + 0.45*Math.sin((t||0)*2.2 + i*0.7);
+        d.globalAlpha = tw;
+        d.fillStyle = cs[i%cs.length];
+        d.beginPath(); d.arc(px, py+3, short ? 3.4 : 2.6, 0, Math.PI*2); d.fill();
+        d.globalAlpha = 1;
+      }
+    }},
+  {k:'window', name:'窗花',    price:35, x:64, y:80, bw:46, bh:46, draw(d){          // 墙上贴花
+      d.fillStyle = '#f6a6c0';
+      for(let i=0;i<6;i++){
+        const a = i*Math.PI/3;
+        d.beginPath(); d.ellipse(Math.cos(a)*11, Math.sin(a)*11, 7, 5, a, 0, Math.PI*2); d.fill();
+      }
+      d.fillStyle = '#ffe07a'; d.beginPath(); d.arc(0,0,5,0,Math.PI*2); d.fill();
+      d.strokeStyle = 'rgba(226,150,175,.7)'; d.lineWidth = 1.2;
+      d.beginPath(); d.arc(0,0,20,0,Math.PI*2); d.stroke();
+    }},
+  {k:'picture', name:'墙上小画', price:40, x:375, y:46, bw:50, bh:40, draw(d){         // 一幅小风景
+      d.fillStyle = '#c99a68'; d.fillRect(-24,-19,48,38);
+      d.fillStyle = '#fffdf6'; d.fillRect(-20,-15,40,30);
+      d.fillStyle = '#bfe3f2'; d.fillRect(-20,-15,40,17);
+      d.fillStyle = '#ffd66b'; d.beginPath(); d.arc(8,-6,4.5,0,Math.PI*2); d.fill();
+      d.fillStyle = '#a8d0a0'; d.beginPath(); d.moveTo(-20,15); d.quadraticCurveTo(-4,1, 12,15); d.closePath(); d.fill();
+      d.fillStyle = '#8cc06f'; d.beginPath(); d.moveTo(-4,15); d.quadraticCurveTo(10,4, 20,15); d.closePath(); d.fill();
+    }},
+  {k:'plant', name:'小盆栽',   price:30, x:452, y:258, bw:30, bh:48, draw(d){         // 桌上小绿植
+      d.fillStyle = '#c97b52';
+      d.beginPath(); d.moveTo(-11,-2); d.lineTo(11,-2); d.lineTo(8,15); d.lineTo(-8,15); d.closePath(); d.fill();
+      d.fillStyle = '#d98f63'; d.fillRect(-12,-5,24,5);
+      const leaves = [[-8,-16,-0.5],[0,-22,0],[8,-16,0.5]];
+      for(const [lx,ly,rot] of leaves){
+        d.save(); d.translate(lx,ly); d.rotate(rot);
+        d.fillStyle = '#7cbf6a';
+        d.beginPath(); d.ellipse(0,0,4.6,8.5,0,0,Math.PI*2); d.fill();
+        d.strokeStyle = '#5da34d'; d.lineWidth = 1; d.stroke();
+        d.restore();
+      }
+    }},
+  {k:'cat', name:'招财猫',     price:60, x:30, y:258, bw:34, bh:44, draw(d, t){       // 会招手的猫
+      const wave = Math.sin((t||0)*3)*0.35;
+      d.fillStyle = '#fffaf0';
+      d.beginPath(); d.ellipse(0, 4, 13, 15, 0, 0, Math.PI*2); d.fill();      // 身子
+      d.strokeStyle = '#e0cbb0'; d.lineWidth = 1.2; d.stroke();
+      d.beginPath(); d.ellipse(0, -13, 11.5, 10.5, 0, 0, Math.PI*2); d.fill(); // 头
+      d.stroke();
+      d.beginPath();                                                          // 耳朵
+      d.moveTo(-10,-20); d.lineTo(-6,-27); d.lineTo(-2,-19); d.closePath(); d.fill();
+      d.beginPath(); d.moveTo(10,-20); d.lineTo(6,-27); d.lineTo(2,-19); d.closePath(); d.fill();
+      d.fillStyle = '#3a2f28';                                                // 眼睛
+      d.beginPath(); d.arc(-4.5,-14,1.5,0,Math.PI*2); d.fill();
+      d.beginPath(); d.arc(4.5,-14,1.5,0,Math.PI*2); d.fill();
+      d.strokeStyle = '#c98f8f'; d.lineWidth = 1.1;                            // 嘴
+      d.beginPath(); d.arc(0,-10.5,3,0.2,Math.PI-0.2); d.stroke();
+      d.fillStyle = '#e35b5b';                                                 // 项圈
+      d.beginPath(); d.ellipse(0,-3,10,3.4,0,0,Math.PI*2); d.fill();
+      d.fillStyle = '#ffd66b'; d.beginPath(); d.arc(0,-2,2.6,0,Math.PI*2); d.fill();
+      d.save(); d.translate(12,-2); d.rotate(-0.5 + wave);                     // 招手的爪
+      d.fillStyle = '#fffaf0'; d.strokeStyle = '#e0cbb0';
+      d.beginPath(); d.ellipse(0,-6,4.4,9,0,0,Math.PI*2); d.fill(); d.stroke();
+      d.restore();
+    }}
+];
+const TOOLS = [
+  {k:'fast', name:'快手串珠', price:80, desc:'点一下颜色，一次串 5 颗'},
+  {k:'hint', name:'记色卡',   price:50, desc:'客人还要的颜色会在珠子盒里发亮'}
+];
+
 /* ---------- 状态 ---------- */
 let state = {
   money: 0,
@@ -186,6 +283,8 @@ let state = {
   order: null,            // {type, typeName, color, colorName, count, special, price, who}
   delivered: 0,
   sparkle: {},            // {shape:true} 升级成闪亮版
+  decor: [],              // 买下的装饰
+  tools: {},              // 买下的工具
   muted: false
 };
 const SPARKLE_COST = 60;
@@ -195,7 +294,8 @@ function save(){
   try{ localStorage.setItem(SAVE, JSON.stringify({
     money: state.money, unlocked: state.unlocked, delivered: state.delivered,
     muted: state.muted, beads: state.beads, order: state.order,
-    shape: state.shape, color: state.color, sparkle: state.sparkle || {}
+    shape: state.shape, color: state.color, sparkle: state.sparkle || {},
+    decor: state.decor, tools: state.tools
   })); }catch(e){}
 }
 function load(){
@@ -215,6 +315,8 @@ function load(){
     if(!Array.isArray(state.unlocked) || !state.unlocked.length) state.unlocked = ['round','square'];
     if(!Array.isArray(state.beads)) state.beads = [];
     if(!state.sparkle || typeof state.sparkle !== 'object') state.sparkle = {};
+    if(!Array.isArray(state.decor)) state.decor = [];
+    if(!state.tools || typeof state.tools !== 'object') state.tools = {};
   }catch(e){}
 }
 
@@ -238,6 +340,20 @@ const HINTS_BAD = {
 function orderColors(o){ return o.colors || [{k:o.color, name:o.colorName, n:o.count}]; }
 function orderShapes(o){ return o.shapes || (o.special ? [{k:o.special, name:o.specialName, n:1}] : []); }
 function orderTotal(o){ return o.total || o.count || 0; }
+function countColor(k){ let n=0; state.beads.forEach(b=>{ if(b.color===k) n++; }); return n; }
+function countShape(k){ let n=0; state.beads.forEach(b=>{ if(b.shape===k) n++; }); return n; }
+function needColors(){
+  const out = {};
+  if(!(state.tools && state.tools.hint) || !state.order) return out;
+  orderColors(state.order).forEach(c=>{ if(countColor(c.k) < c.n) out[c.k] = true; });
+  return out;
+}
+function needShapes(){
+  const out = {};
+  if(!(state.tools && state.tools.hint) || !state.order) return out;
+  orderShapes(state.order).forEach(s=>{ const have = countShape(s.k); if(have < s.n) out[s.k] = true; });
+  return out;
+}
 
 function shuffle(a){
   for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); const t=a[i]; a[i]=a[j]; a[j]=t; }
@@ -784,6 +900,30 @@ function drawCustomer(g, x, y, face, t, happy){
   g.restore();
 }
 
+/* ---------- 店里的装饰 ---------- */
+function drawDecor(t){
+  for(const d of DECOR){
+    if(state.decor.indexOf(d.k) < 0) continue;
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    d.draw(ctx, t);
+    ctx.restore();
+  }
+}
+function decoThumb(k){
+  const d = DECOR.find(x=>x.k === k);
+  if(!d) return '';
+  const c = document.createElement('canvas');
+  c.width = 104; c.height = 88;
+  const g = c.getContext('2d');
+  const bw = (k === 'lights') ? 168 : d.bw, bh = (k === 'lights') ? 26 : d.bh;
+  const s = Math.min(96/Math.max(1, bw), 74/Math.max(1, bh), 2.4);
+  g.translate(52, 44);
+  g.scale(s, s);
+  d.draw(g, 0.6, true);
+  try{ return c.toDataURL('image/png'); }catch(e){ return ''; }
+}
+
 /* ---------- 画场景 ---------- */
 let t0 = performance.now(), confetti = [], happyUntil = 0, flying = [];
 function draw(now){
@@ -819,6 +959,9 @@ function draw(now){
   ctx.ellipse(292, 170, 132, 84, 0, 0, Math.PI*2);
   ctx.stroke();
   ctx.restore();
+
+  // 买来的装饰
+  drawDecor(t);
 
   // 客人
   if(state.order){
@@ -884,12 +1027,13 @@ function draw(now){
 function buildTray(){
   // 形状
   const sr = document.getElementById('shapeRow');
+  const needC = needColors(), needS = needShapes();
   sr.innerHTML = '';
   SHAPES.forEach(s=>{
     const st = shapeState(s);
     const locked = st !== 'owned';
     const d = document.createElement('div');
-    d.className = 'shape' + (state.shape===s.k ? ' on' : '') + (st === 'buyable' ? ' buy' : locked ? ' lock' : '');
+    d.className = 'shape' + (state.shape===s.k ? ' on' : '') + (st === 'buyable' ? ' buy' : locked ? ' lock' : '') + (needS[s.k] ? ' need' : '');
     d.title = s.name + (st === 'coming' ? '（再做 ' + (s.need-state.delivered) + ' 件到货）' : st === 'owned' ? '' : '（钱 ' + s.price + '）');
     const c = document.createElement('canvas');
     c.width = 34; c.height = 34;
@@ -917,7 +1061,7 @@ function buildTray(){
   cr.innerHTML = '';
   COLORS.forEach(col=>{
     const b = document.createElement('button');
-    b.className = 'beadbtn' + (state.color===col.k ? ' on' : '');
+    b.className = 'beadbtn' + (state.color===col.k ? ' on' : '') + (needC[col.k] ? ' need' : '');
     b.title = col.name;
     const c = document.createElement('canvas');
     c.width = 38; c.height = 38;
@@ -928,7 +1072,17 @@ function buildTray(){
     b.appendChild(c);
     b.onclick = ()=>{
       state.color = col.k;
-      if(!addBead()){ buildTray(); save(); beep(660,0.06,'sine',0.03); }
+      const times = state.tools && state.tools.fast ? 5 : 1;
+      let added = 0;
+      for(let i=0;i<times;i++){ if(!addBeadRaw()) break; added++; }
+      if(added){
+        extraMsg = '';
+        if(added > 1) playSfx('bead', 0.5);
+        else beep(660,0.06,'sine',0.03);
+        buildTray(); save();
+      }else{
+        buildTray(); save(); beep(660,0.06,'sine',0.03);
+      }
     };
     cr.appendChild(b);
   });
@@ -941,6 +1095,14 @@ function buildTray(){
 }
 
 /* ---------- 加珠子 ---------- */
+function addBeadRaw(){
+  if(!state.order) return false;
+  if(state.beads.length >= slotCount()) return false;
+  state.beads.push({shape: state.shape, color: state.color});
+  extraMsg = '';
+  pushEvent('bead', state.beads.length);
+  return true;
+}
 function addBead(){
   if(!state.order) return false;
   if(state.beads.length >= slotCount()){ toast('串满啦！点「交给客人」吧 ♪'); return false; }
@@ -1074,6 +1236,59 @@ function nextComing(){
     if(shapeState(s) === 'coming' && (!best || s.need < best.need)) best = s;
   }
   return best;
+}
+function openStroll(){
+  if(!Array.isArray(state.decor)) state.decor = [];
+  if(!state.tools || typeof state.tools !== 'object') state.tools = {};
+  let html = '<h2>去外面逛逛</h2>';
+  html += '<p>口袋里有 <b>' + state.money + '</b> 钱　买回来的东西会出现在店里 ♪</p>';
+  html += '<h3 class="sech">🏮 店里的装饰</h3><div id="shop">';
+  for(const d of DECOR){
+    const owned = state.decor.indexOf(d.k) >= 0;
+    let tag;
+    if(owned) tag = '<span style="color:#7cbf6a">已经摆上啦</span>';
+    else if(state.money >= d.price) tag = '<button data-deco="' + d.k + '">钱 ' + d.price + '</button>';
+    else tag = '<button disabled style="opacity:.5">钱 ' + d.price + '</button>';
+    html += '<div class="sh' + (owned ? ' ' : ' locked') + '">' +
+      '<div><img src="' + decoThumb(d.k) + '" width="54" height="44" alt=""></div>' +
+      '<span>' + d.name + '</span>' + tag + '</div>';
+  }
+  html += '</div><h3 class="sech">🧰 顺手的小工具</h3><div id="shop">';
+  for(const t of TOOLS){
+    const owned = !!state.tools[t.k];
+    let tag;
+    if(owned) tag = '<span style="color:#7cbf6a">已经会用啦</span>';
+    else if(state.money >= t.price) tag = '<button data-tool="' + t.k + '">钱 ' + t.price + '</button>';
+    else tag = '<button disabled style="opacity:.5">钱 ' + t.price + '</button>';
+    html += '<div class="sh' + (owned ? ' ' : ' locked') + '" style="grid-column:span 2">' +
+      '<div style="font-size:26px;line-height:1.1">' + (t.k === 'fast' ? '⚡' : '🎨') + '</div>' +
+      '<span><b>' + t.name + '</b><br><span style="font-size:11px;color:#9a8672">' + t.desc + '</span></span>' + tag + '</div>';
+  }
+  html += '</div><button class="main" data-close="1">关掉</button>';
+  cardEl.innerHTML = html;
+  modalEl.classList.add('show');
+  cardEl.querySelectorAll('[data-deco]').forEach(b=>{
+    b.onclick = ()=>{
+      const d = DECOR.find(x=>x.k === b.dataset.deco);
+      if(!d || state.decor.indexOf(d.k) >= 0) return;
+      if(state.money < d.price){ toast('钱还不够，再做几单 ♪'); return; }
+      state.money -= d.price; state.decor.push(d.k);
+      playSfx('buy', 0.7); save(); buildTray(); openStroll();
+      toast('买下' + d.name + '啦，摆在店里了 ♪');
+    };
+  });
+  cardEl.querySelectorAll('[data-tool]').forEach(b=>{
+    b.onclick = ()=>{
+      const t = TOOLS.find(x=>x.k === b.dataset.tool);
+      if(!t || state.tools[t.k]) return;
+      if(state.money < t.price){ toast('钱还不够，再做几单 ♪'); return; }
+      state.money -= t.price; state.tools[t.k] = true;
+      playSfx('buy', 0.7); save(); buildTray(); openStroll();
+      toast(t.k === 'fast' ? '学会快手串珠啦！点颜色一次串 5 颗 ♪' : '记色卡到手：要的颜色会发亮 ♪');
+    };
+  });
+  const cl = cardEl.querySelector('[data-close]');
+  if(cl) cl.onclick = ()=>modalEl.classList.remove('show');
 }
 function openShop(){
   if(!state.sparkle || typeof state.sparkle !== 'object') state.sparkle = {};
@@ -1234,6 +1449,7 @@ document.getElementById('btnClear').onclick = clearBeads;
 document.getElementById('btnGive').onclick = deliver;
 document.getElementById('btnPhoto').onclick = photo;
 document.getElementById('btnShop').onclick = openShop;
+document.getElementById('btnStroll').onclick = openStroll;
 document.getElementById('btnMute').onclick = ()=>muteAll(!state.muted);
 document.getElementById('btnFull').onclick = ()=>{
   try{
@@ -1307,7 +1523,7 @@ window.__act = {
   check(){ return check(); },
   next(){ nextCustomer(); return this.state(); },
   hardReset(){ state = {money:0, unlocked:['round','square'], shape:'round', color:'pink',
-    beads:[], order:null, delivered:0, sparkle:{}, muted:true}; save(); buildTray(); nextCustomer(); return this.state(); }
+    beads:[], order:null, delivered:0, sparkle:{}, decor:[], tools:{}, muted:true}; save(); buildTray(); nextCustomer(); return this.state(); }
 };
 
 /* ---------- 启动 ---------- */
